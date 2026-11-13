@@ -9,4 +9,5 @@ Thumbs.db
 .idea/
 .vscode/
 *.tsbuildinfo
+brag-output/
 

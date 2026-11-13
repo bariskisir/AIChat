@@ -15,6 +15,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
 </p>
 
+https://github.com/user-attachments/assets/43c14b01-2f1a-4aed-bb4f-5ff885d368af
+
 <p align="center">
   <img src="images/interface.png" alt="AI Chat interface" width="840">
   <img src="images/interface2.png" alt="AI Chat interface" width="840">
