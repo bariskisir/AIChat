@@ -1,7 +1,3 @@
-/**
- * Verifies generic settings validation, migration, and partial updates.
- */
-
 import { describe, expect, it } from 'vitest'
 import {
   parsePersistedSettings,
@@ -20,18 +16,26 @@ describe('parsePersistedSettings', () => {
       ...DEFAULT_SETTINGS,
       theme: 'dark',
       language: 'tr',
+      accentColor: 'orange',
       pageZoom: 1.2,
     })
-    expect(result).toMatchObject({ theme: 'dark', language: 'tr', pageZoom: 1.2 })
+    expect(result).toMatchObject({
+      theme: 'dark',
+      language: 'tr',
+      accentColor: 'orange',
+      pageZoom: 1.2,
+    })
   })
 
   it('drops obsolete feature settings', () => {
     const result = parsePersistedSettings({
       ...DEFAULT_SETTINGS,
+      navbarPosition: 'left',
       removedProvider: 'legacy',
       removedFeatureEnabled: true,
     })
     expect(result).toEqual(DEFAULT_SETTINGS)
+    expect(result).not.toHaveProperty('navbarPosition')
     expect(result).not.toHaveProperty('removedProvider')
     expect(result).not.toHaveProperty('removedFeatureEnabled')
   })
@@ -95,6 +99,7 @@ describe('settingsSchema', () => {
 describe('settingsPatchSchema', () => {
   it('accepts a non-empty generic patch', () => {
     expect(settingsPatchSchema.parse({ theme: 'light' })).toEqual({ theme: 'light' })
+    expect(settingsPatchSchema.parse({ accentColor: 'blue' })).toEqual({ accentColor: 'blue' })
     expect(settingsPatchSchema.parse({ telemetryEnabled: false })).toEqual({
       telemetryEnabled: false,
     })

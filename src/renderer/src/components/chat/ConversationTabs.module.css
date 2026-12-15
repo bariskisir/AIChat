@@ -1,0 +1,156 @@
+.tabBar {
+  min-height: 40px;
+  flex: 0 0 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--color-border-soft);
+  background: var(--color-background);
+  user-select: none;
+}
+
+.compact {
+  width: min(860px, calc(100% - 30px));
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.label {
+  flex: 0 0 auto;
+  padding-left: 6px;
+  color: var(--color-text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.strip {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.item {
+  min-width: 56px;
+  max-width: 190px;
+  height: 30px;
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+
+  &:hover {
+    background: var(--color-hover);
+  }
+
+  &.active {
+    border-color: var(--color-border);
+    background: var(--color-surface);
+
+    &:hover {
+      background: var(--color-surface);
+    }
+  }
+
+  .deleteButton {
+    visibility: hidden;
+  }
+
+  &:hover .deleteButton,
+  &.active .deleteButton {
+    visibility: visible;
+  }
+}
+
+.openButton {
+  min-width: 0;
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  padding: 0 4px 0 9px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.itemTitle {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-text-1);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.generatingTitle {
+  color: transparent;
+  background: linear-gradient(
+    100deg,
+    var(--color-text-3) 0%,
+    var(--color-text-3) 40%,
+    var(--color-text-1) 50%,
+    var(--color-text-3) 60%,
+    var(--color-text-3) 100%
+  );
+  background-size: 300% 100%;
+  background-clip: text;
+  animation: titleShimmer 1.25s linear infinite;
+}
+
+@keyframes titleShimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: 0 0;
+  }
+}
+
+.deleteButton {
+  flex: 0 0 28px;
+  margin-right: 3px;
+}
+
+.actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.actionButton {
+  color: var(--color-text-2);
+}
+
+.actionDanger {
+  color: var(--color-error);
+}
+
+.renameInput {
+  margin-top: 8px;
+}

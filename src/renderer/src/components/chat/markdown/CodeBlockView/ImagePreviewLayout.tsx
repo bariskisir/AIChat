@@ -1,8 +1,6 @@
-/** Shared loading, error, and copy/download shell for diagram previews. */
-
-import { Spin } from 'antd'
 import { memo, useImperativeHandle } from 'react'
-import styles from '../../MessageBubble.module.scss'
+import { Spinner } from '@renderer/ui/Feedback'
+import styles from '../../MessageBubble.module.css'
 import type { BasicPreviewHandles } from './types'
 import { useImageTools } from './useImageTools'
 
@@ -15,7 +13,6 @@ interface ImagePreviewLayoutProps {
   error?: string | null | undefined
 }
 
-/** Wraps a preview container with loading and error handling. */
 const ImagePreviewLayout = ({
   children,
   ref,
@@ -39,12 +36,15 @@ const ImagePreviewLayout = ({
   })
 
   return (
-    <Spin spinning={Boolean(loading)}>
-      <div role="alert" className={styles.previewContainer}>
-        {error && <div className={styles.previewError}>{error}</div>}
-        {children}
-      </div>
-    </Spin>
+    <div role="alert" className={styles.previewContainer}>
+      {loading && (
+        <div className={styles.previewLoading}>
+          <Spinner size={18} />
+        </div>
+      )}
+      {error && <div className={styles.previewError}>{error}</div>}
+      {children}
+    </div>
   )
 }
 

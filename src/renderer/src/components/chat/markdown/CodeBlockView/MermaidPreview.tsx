@@ -1,9 +1,7 @@
-/** Live preview for Mermaid diagram blocks. */
-
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { useMermaid } from './useMermaid'
 import ImagePreviewLayout from './ImagePreviewLayout'
-import styles from '../../MessageBubble.module.scss'
+import styles from '../../MessageBubble.module.css'
 import type { BasicPreviewHandles, BasicPreviewProps } from './types'
 import { renderSvgInShadowHost } from './renderSvgInShadowHost'
 import { useDebouncedRender } from './useDebouncedRender'
@@ -12,7 +10,6 @@ export interface MermaidPreviewProps extends BasicPreviewProps {
   ref?: React.RefObject<BasicPreviewHandles | null> | undefined
 }
 
-/** Renders Mermaid source into the shadow DOM with debounced updates. */
 const MermaidPreview = ({ children, ref }: MermaidPreviewProps) => {
   const { mermaid, isLoading: isLoadingMermaid, error: mermaidError, forceRenderKey } = useMermaid()
   const diagramId = useRef(`mermaid-${Math.random().toString(36).slice(2, 8)}`).current
@@ -61,7 +58,6 @@ const MermaidPreview = ({ children, ref }: MermaidPreviewProps) => {
   useEffect(() => {
     if (!containerRef.current) return
 
-    /** Synchronizes render eligibility with the preview's effective layout visibility. */
     const checkVisibility = () => {
       const element = containerRef.current
       if (!element) return

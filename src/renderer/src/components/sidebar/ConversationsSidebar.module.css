@@ -1,0 +1,235 @@
+.container {
+  position: relative;
+  width: 190px;
+  height: 100%;
+  min-height: 0;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-right: 1px solid var(--color-border-soft);
+  background: var(--color-sidebar);
+  transition:
+    width 180ms ease,
+    flex-basis 180ms ease,
+    border-color 180ms ease;
+}
+
+.resizing {
+  transition: none;
+}
+
+.collapsed {
+  width: 0;
+  flex-basis: 0;
+  border-right-color: transparent;
+}
+
+.resizeHandle {
+  position: absolute;
+  top: 0;
+  right: -1px;
+  bottom: 0;
+  z-index: 5;
+  width: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 1px;
+    bottom: 0;
+    width: 2px;
+    background: transparent;
+    transition: background-color 140ms ease;
+  }
+
+  &:hover::before,
+  &:focus-visible::before,
+  &.resizeHandleActive::before {
+    background: var(--color-primary-soft);
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.header {
+  min-height: 44px;
+  flex: 0 0 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--color-border-soft);
+  color: var(--color-text-1);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.headerActions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.scrollArea {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 8px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.item {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+
+  &:hover {
+    background: var(--color-hover);
+  }
+
+  &.active {
+    border-color: var(--color-border);
+    background: var(--color-surface);
+
+    &:hover {
+      background: var(--color-surface);
+    }
+  }
+
+  .deleteButton {
+    visibility: hidden;
+  }
+
+  &:hover .deleteButton,
+  &.active .deleteButton {
+    visibility: visible;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -1px;
+  }
+}
+
+.openButton {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px 8px 9px;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.itemBody {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.itemTitle {
+  overflow: hidden;
+  color: var(--color-text-1);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.generatingTitle {
+  color: transparent;
+  background: linear-gradient(
+    100deg,
+    var(--color-text-3) 0%,
+    var(--color-text-3) 40%,
+    var(--color-text-1) 50%,
+    var(--color-text-3) 60%,
+    var(--color-text-3) 100%
+  );
+  background-size: 300% 100%;
+  background-clip: text;
+  animation: titleShimmer 1.25s linear infinite;
+}
+
+@keyframes titleShimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: 0 0;
+  }
+}
+
+.deleteButton {
+  flex: 0 0 28px;
+  margin-right: 3px;
+}
+
+.emptyWrap {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  color: var(--color-text-3);
+  font-size: 12px;
+}
+
+.pagination {
+  min-height: 38px;
+  flex: 0 0 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 8px;
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.pageStatus {
+  color: var(--color-text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.renameInput {
+  margin-top: 8px;
+}

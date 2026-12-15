@@ -1,9 +1,6 @@
-/** Defines main-window shell state restored across application restarts. */
+export const SIDEBAR_WIDTH_LIMITS = { min: 140, max: 420, default: 190 } as const
 
-/** Stores the conversation sidebar collapse state and width persisted with window geometry. */
 export interface SidebarState {
-  /** Whether the conversation sidebar is expanded. */
   open: boolean
-  /** Sidebar width in renderer pixels. */
-  width: number
+  width?: number | undefined
 }

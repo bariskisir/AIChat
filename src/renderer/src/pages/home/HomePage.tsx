@@ -1,14 +1,9 @@
-/**
- * Composes the conversation sidebar, tab strip, and reusable application workspace.
- */
-
 import { useState } from 'react'
 import ConversationTabs from '@renderer/components/chat/ConversationTabs'
 import ConversationsSidebar from '@renderer/components/sidebar/ConversationsSidebar'
 import ChatWorkspace from '@renderer/components/chat/ChatWorkspace'
-import styles from './HomePage.module.scss'
+import styles from './HomePage.module.css'
 
-/** Renders the primary application workspace. */
 const HomePage = (): React.JSX.Element => {
   const [expanded, setExpanded] = useState(true)
   return (

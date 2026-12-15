@@ -1,34 +1,25 @@
-/**
- * Initializes localization and mounts the React provider stack.
- */
+import './styles/global.css'
 
-import './assets/styles/index.scss'
-
-import { App as AntdApp } from 'antd'
+import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Provider } from 'react-redux'
 import App from './App'
-import AntdProvider from './context/AntdProvider'
-import { ThemeProvider } from './context/ThemeProvider'
-import { initializeI18n } from './i18n'
-import store from './store'
+import { createLogger } from './services/LoggerService'
 
-/** Mounts the application only after i18next resources are ready. */
-const mountApplication = async (): Promise<void> => {
-  await initializeI18n()
-  const rootElement = document.getElementById('root')
-  if (!rootElement) throw new Error('Renderer root element was not found.')
-  createRoot(rootElement).render(
-    <Provider store={store}>
-      <ThemeProvider>
-        <AntdProvider>
-          <AntdApp>
-            <App />
-          </AntdApp>
-        </AntdProvider>
-      </ThemeProvider>
-    </Provider>,
-  )
-}
+const logger = createLogger('EntryPoint')
 
-void mountApplication()
+window.addEventListener('error', (event) => {
+  logger.error('Unhandled renderer error.', event.error ?? event.message)
+})
+
+window.addEventListener('unhandledrejection', (event) => {
+  logger.error('Unhandled renderer promise rejection.', event.reason)
+})
+
+const rootElement = document.getElementById('root')
+if (!rootElement) throw new Error('Renderer root element was not found.')
+
+createRoot(rootElement).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+)

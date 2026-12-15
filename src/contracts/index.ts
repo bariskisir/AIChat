@@ -1,12 +1,10 @@
-/** Barrel exports for the cross-process contract layer. */
-
 export { IpcChannel } from './api/ipc.channel'
 export type { ApiBridge, BootstrapData } from './api/bridge.contract'
 export {
+  ACCENT_COLORS,
   APP_LOCALES,
   DEFAULT_SETTINGS,
   LOG_LEVELS,
-  NAVBAR_POSITIONS,
   PAGE_ZOOM_LIMITS,
   THEME_MODES,
   TIME_FORMATS,
@@ -14,11 +12,11 @@ export {
   WINDOW_OPACITY_LIMITS,
 } from './domain/app-settings'
 export type {
+  AccentColor,
   AppLocale,
   AppSettings,
   AppSettingsPatch,
   LogLevel,
-  NavbarPosition,
   ThemeMode,
   TimeFormat,
   TrayIconPreset,
@@ -66,6 +64,7 @@ export { REASONING_EFFORTS, isReasoningEffortValue } from './domain/reasoning'
 export type { ReasoningEffort } from './domain/reasoning'
 export type { DesktopPlatform, LogRecord } from './domain/runtime'
 export type { UpdateStateEvent } from './domain/updates'
+export { SIDEBAR_WIDTH_LIMITS } from './domain/window'
 export type { SidebarState } from './domain/window'
 export { APP_AUTHOR, APP_AUTHOR_URL, APP_REPO, APP_REPO_URL } from './constants/app.info'
 export { estimateTextTokens } from './utils/token.estimation'

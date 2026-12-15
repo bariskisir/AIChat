@@ -1,7 +1,3 @@
-/**
- * Spanish interface strings.
- */
-
 const es = {
   app: {
     name: 'AI Chat',
@@ -18,6 +14,7 @@ const es = {
     copied: 'Copiado',
     copyImageSource: 'Copiar fuente de la imagen',
     saveImage: 'Guardar imagen como...',
+    previewImage: 'Vista previa de la imagen',
   },
   providers: {
     title: 'Proveedores',
@@ -238,12 +235,16 @@ const es = {
   sidebar: {
     hideSidebar: 'Ocultar barra lateral',
     showSidebar: 'Mostrar barra lateral',
+    resize: 'Cambiar el tamaño de la barra lateral',
   },
   conversations: {
     newConversation: 'Nuevo chat',
     renameConversation: 'Cambiar nombre de la conversación',
     deleteAll: 'Eliminar todas las conversaciones',
     emptyTitle: 'Aún no hay conversaciones',
+    pageStatus: 'Página {{page}} de {{pages}}',
+    previousPage: 'Página anterior',
+    nextPage: 'Página siguiente',
   },
   windowControls: {
     minimize: 'Minimizar',
@@ -254,12 +255,27 @@ const es = {
   settings: {
     title: 'Ajustes',
     general: 'General',
+    generalDescription: 'Tema, color de acento, idioma y preferencias de la interfaz.',
+    appearanceDescription:
+      'Personaliza el tema, la navegación, el zoom y la visibilidad de la ventana.',
     display: 'Apariencia',
+    window: 'Ventana',
+    windowDescription: 'Controla el comportamiento y la visibilidad de la ventana nativa.',
+    windowSection: 'Comportamiento de la ventana',
     tray: 'Área de notificación',
+    trayDescription: 'Configura el icono del área de notificación y el comportamiento al cerrar.',
     updates: 'Actualizaciones',
+    updatesDescription: 'Mantén AI Chat al día y consulta la última versión.',
     telemetry: 'Telemetría',
+    privacy: 'Privacidad',
+    privacyDescription:
+      'Gestiona los datos de uso anónimos y lo que permanece en este dispositivo.',
     logging: 'Registro',
+    loggingDescription: 'Controla el nivel de registro y abre los archivos de registro.',
+    system: 'Sistema',
+    systemDescription: 'Actualizaciones, registros y opciones de mantenimiento.',
     about: 'Acerca de',
+    aboutDescription: 'Detalles de la aplicación, versión y enlaces al código fuente.',
     interfaceLanguage: 'Idioma de la interfaz',
     interfaceLanguageDescription: 'Elige el idioma de la aplicación.',
     timeFormat: 'Formato de hora',
@@ -271,11 +287,20 @@ const es = {
     displaySettings: 'Ajustes de apariencia',
     theme: 'Tema',
     themeDescription: 'Elige el tema de apariencia de la aplicación.',
-    navbarPosition: 'Posición de la barra de navegación',
-    navbarPositionDescription: 'Coloca los controles de navegación a la izquierda o arriba.',
-    navbarPositions: {
-      left: 'Izquierda',
-      top: 'Arriba',
+    accentColor: 'Color de acento',
+    accentColorDescription: 'Elige el color de énfasis usado en botones y controles.',
+    accentColors: {
+      default: 'Predeterminado',
+      orange: 'Naranja',
+      bark: 'Corteza',
+      sage: 'Salvia',
+      olive: 'Oliva',
+      viridian: 'Viridián',
+      prussianGreen: 'Verde Prusia',
+      blue: 'Azul',
+      purple: 'Púrpura',
+      magenta: 'Magenta',
+      red: 'Rojo',
     },
     zoomSettings: 'Configuración de zoom',
     pageZoom: 'Zoom de página',
@@ -306,6 +331,7 @@ const es = {
       'Inicia la aplicación oculta en el área de notificación en lugar de mostrar su ventana.',
     trayUnavailable: 'La integración con la bandeja del sistema no está disponible en Linux.',
     alwaysOnTop: 'Siempre visible',
+    alwaysOnTopDescription: 'Mantener la ventana por encima de otras aplicaciones.',
     checkUpdatesOnStartup: 'Buscar actualizaciones al iniciar',
     checkUpdatesOnStartupDescription:
       'Comprobar en GitHub si hay una nueva versión de AI Chat al iniciar la aplicación.',

@@ -1,38 +1,43 @@
-/** Renders the anonymous startup telemetry preference and privacy disclosure. */
-
-import { Switch } from 'antd'
-import { useTranslation } from 'react-i18next'
 import { useSettingsActions } from '@renderer/hooks/useSettingsActions'
-import { useAppSelector } from '@renderer/store'
+import { useTranslation } from '@renderer/hooks/useTranslation'
+import { useAppSelector } from '@renderer/state/useAppStore'
+import { Switch } from '@renderer/ui/Switch'
 import SettingLabel from '../components/SettingLabel'
-import styles from '../SettingsPage.module.scss'
+import styles from '../SettingsPage.module.css'
 
-/** Displays the opt-out Application Insights startup telemetry control. */
 const TelemetrySettingsSection = (): React.JSX.Element => {
-  const settings = useAppSelector((state) => state.app.settings)
+  const settings = useAppSelector((state) => state.settings)
   const settingsActions = useSettingsActions()
   const { t } = useTranslation()
 
   return (
-    <div className={styles.settingContainer}>
-      <h2 className={styles.groupTitle}>{t('settings.telemetry')}</h2>
-      <section className={styles.settingGroup}>
-        <div className={styles.settingRow}>
-          <SettingLabel
-            title={t('settings.telemetryCollection')}
-            description={t('settings.telemetryDescription')}
-          />
-          <div className={styles.settingControl}>
-            <Switch
-              checked={settings.telemetryEnabled}
-              onChange={(telemetryEnabled) =>
-                void settingsActions.saveSettings({ telemetryEnabled })
-              }
+    <>
+      <header className={styles.pageHeader}>
+        <div className={styles.pageTitleGroup}>
+          <h1>{t('settings.privacy')}</h1>
+          <p>{t('settings.privacyDescription')}</p>
+        </div>
+      </header>
+      <section className={styles.groupSection}>
+        <div className={styles.card}>
+          <div className={styles.row}>
+            <SettingLabel
+              title={t('settings.telemetryCollection')}
+              description={t('settings.telemetryDescription')}
             />
+            <div className={styles.control}>
+              <Switch
+                checked={settings.telemetryEnabled}
+                ariaLabel={t('settings.telemetryCollection')}
+                onChange={(telemetryEnabled) =>
+                  void settingsActions.saveSettings({ telemetryEnabled })
+                }
+              />
+            </div>
           </div>
         </div>
       </section>
-    </div>
+    </>
   )
 }
 

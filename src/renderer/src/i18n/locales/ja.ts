@@ -1,7 +1,3 @@
-/**
- * Japanese interface strings.
- */
-
 const ja = {
   app: {
     name: 'AI Chat',
@@ -18,6 +14,7 @@ const ja = {
     copied: 'コピーしました',
     copyImageSource: '画像ソースをコピー',
     saveImage: '画像を保存...',
+    previewImage: '画像をプレビュー',
   },
   providers: {
     title: 'プロバイダー',
@@ -237,12 +234,16 @@ const ja = {
   sidebar: {
     hideSidebar: 'サイドバーを非表示',
     showSidebar: 'サイドバーを表示',
+    resize: 'サイドバーのサイズを変更',
   },
   conversations: {
     newConversation: '新しいチャット',
     renameConversation: '会話名を変更',
     deleteAll: 'すべての会話を削除',
     emptyTitle: '会話はまだありません',
+    pageStatus: '{{page}} / {{pages}} ページ',
+    previousPage: '前のページ',
+    nextPage: '次のページ',
   },
   windowControls: {
     minimize: '最小化',
@@ -253,12 +254,25 @@ const ja = {
   settings: {
     title: '設定',
     general: '一般',
+    generalDescription: 'テーマ、アクセントカラー、言語、インターフェースの設定。',
+    appearanceDescription: 'テーマ、ナビゲーション、ズーム、ウィンドウの表示をカスタマイズします。',
     display: '表示',
+    window: 'ウィンドウ',
+    windowDescription: 'ネイティブウィンドウの動作と表示を管理します。',
+    windowSection: 'ウィンドウの動作',
     tray: 'トレイ',
+    trayDescription: 'トレイアイコンとウィンドウを閉じたときの動作を設定します。',
     updates: 'アップデート',
+    updatesDescription: 'AI Chat を最新の状態に保ち、最新リリースを確認します。',
     telemetry: 'テレメトリ',
+    privacy: 'プライバシー',
+    privacyDescription: '匿名の利用データとこのデバイスに保存される情報を管理します。',
     logging: 'ログ',
+    loggingDescription: 'ログの詳細レベルを設定し、ログファイルを開きます。',
+    system: 'システム',
+    systemDescription: '更新、ログ、メンテナンスの設定。',
     about: 'について',
+    aboutDescription: 'アプリケーションの詳細、バージョン、ソースリンク。',
     interfaceLanguage: 'インターフェース言語',
     interfaceLanguageDescription: 'アプリケーションの表示言語を変更します。',
     timeFormat: '時刻形式',
@@ -270,11 +284,20 @@ const ja = {
     displaySettings: '表示設定',
     theme: 'テーマ',
     themeDescription: 'アプリケーションの外観テーマを選択します。',
-    navbarPosition: 'ナビゲーションバーの位置',
-    navbarPositionDescription: 'ナビゲーション操作を左または上に配置します。',
-    navbarPositions: {
-      left: '左',
-      top: '上',
+    accentColor: 'アクセントカラー',
+    accentColorDescription: 'ボタンやコントロールに使う強調色を選択します。',
+    accentColors: {
+      default: 'デフォルト',
+      orange: 'オレンジ',
+      bark: '樹皮',
+      sage: 'セージ',
+      olive: 'オリーブ',
+      viridian: 'ビリジアン',
+      prussianGreen: 'プルシアングリーン',
+      blue: 'ブルー',
+      purple: 'パープル',
+      magenta: 'マゼンタ',
+      red: 'レッド',
     },
     zoomSettings: 'ズーム設定',
     pageZoom: 'ページズーム',
@@ -303,6 +326,7 @@ const ja = {
       'ウィンドウを表示せず、システムトレイに隠してアプリケーションを起動します。',
     trayUnavailable: 'Linux ではシステムトレイとの連携を利用できません。',
     alwaysOnTop: '常に最前面に表示',
+    alwaysOnTopDescription: 'ウィンドウを他のアプリケーションより前面に表示します。',
     checkUpdatesOnStartup: '起動時にアップデートを確認',
     checkUpdatesOnStartupDescription:
       'アプリケーション起動時にGitHub Releasesを自動的に確認します。',

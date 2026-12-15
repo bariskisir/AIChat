@@ -1,13 +1,12 @@
-/** Renders a provider catalog with group and model selection controls. */
-
+import { Brain, ChevronRight, Eye, Image, MessageSquare, Minus, Plus } from 'lucide-react'
 import { useDeferredValue, useMemo, useState } from 'react'
-import { Button, Input, Modal } from 'antd'
-import { Brain, ChevronRight, Eye, Image, MessageSquare, Minus, Plus, Search } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import type { ProviderModelDefinition } from '@shared/index'
-import styles from '../SettingsPage.module.scss'
+import { useTranslation } from '@renderer/hooks/useTranslation'
+import { Button } from '@renderer/ui/Button'
+import { SearchField } from '@renderer/ui/Fields'
+import { Modal } from '@renderer/ui/Modal'
+import styles from '../SettingsPage.module.css'
 
-/** Properties accepted by the provider catalog selection modal. */
 export interface ProviderModelCatalogModalProps {
   open: boolean
   providerName: string
@@ -17,14 +16,12 @@ export interface ProviderModelCatalogModalProps {
   onClose: () => void
 }
 
-/** Checks every whitespace-delimited search term against one combined model search document. */
 const matchesModelTerms = (model: ProviderModelDefinition, terms: string[]): boolean => {
   const target =
     `${model.name} ${model.modelId} ${model.group} ${model.ownedBy ?? ''}`.toLocaleLowerCase()
   return terms.every((term) => target.includes(term))
 }
 
-/** Lets users add or remove complete groups and individual models from a fetched catalog. */
 const ProviderModelCatalogModal = ({
   open,
   providerName,
@@ -56,7 +53,6 @@ const ProviderModelCatalogModal = ({
     return [...grouped.entries()].sort(([left], [right]) => left.localeCompare(right))
   }, [catalog, terms])
 
-  /** Renders capability labels before a fetched model is added to the provider selection. */
   const renderCapabilities = (model: ProviderModelDefinition): React.JSX.Element => (
     <span className={styles.providerModelCapabilities}>
       {model.capabilities.chat && (
@@ -82,7 +78,6 @@ const ProviderModelCatalogModal = ({
     </span>
   )
 
-  /** Adds or removes one model while retaining catalog order in the saved identifier list. */
   const toggleModel = (modelId: string): void => {
     const next = new Set(selected)
     if (next.has(modelId)) next.delete(modelId)
@@ -90,7 +85,6 @@ const ProviderModelCatalogModal = ({
     onChange(catalog.filter((model) => next.has(model.modelId)).map((model) => model.modelId))
   }
 
-  /** Adds every model in a group, or removes the whole group when it is already selected. */
   const toggleGroup = (models: ProviderModelDefinition[]): void => {
     const next = new Set(selected)
     const allSelected = models.every((model) => next.has(model.modelId))
@@ -101,12 +95,10 @@ const ProviderModelCatalogModal = ({
     onChange(catalog.filter((model) => next.has(model.modelId)).map((model) => model.modelId))
   }
 
-  /** Selects every fetched model or clears the complete fetched catalog selection. */
   const toggleCatalogSelection = (): void => {
     onChange(allCatalogModelsSelected ? [] : catalog.map((model) => model.modelId))
   }
 
-  /** Collapses or expands one model family. */
   const toggleExpanded = (group: string): void => {
     setCollapsedGroups((current) => {
       const next = new Set(current)
@@ -116,12 +108,10 @@ const ProviderModelCatalogModal = ({
     })
   }
 
-  /** Increases the bounded rendered row count for one large expanded group. */
   const showMore = (group: string): void => {
     setVisibleLimits((limits) => ({ ...limits, [group]: (limits[group] ?? 60) + 100 }))
   }
 
-  /** Closes the popup and clears transient search and expansion state. */
   const close = (): void => {
     setSearch('')
     setCollapsedGroups(new Set())
@@ -131,21 +121,17 @@ const ProviderModelCatalogModal = ({
 
   return (
     <Modal
-      width={760}
-      className={styles.providerCatalogModal ?? ''}
-      title={t('providers.modelCatalogTitle', { provider: providerName })}
       open={open}
-      footer={null}
-      onCancel={close}
-      destroyOnHidden
+      width={760}
+      title={t('providers.modelCatalogTitle', { provider: providerName })}
+      onClose={close}
     >
       <div className={styles.catalogToolbar}>
-        <Input
-          allowClear
-          prefix={<Search size={14} />}
+        <SearchField
           value={search}
           placeholder={t('providers.searchCatalog')}
-          onChange={(event) => setSearch(event.target.value)}
+          ariaLabel={t('providers.searchCatalog')}
+          onChange={setSearch}
         />
         <span>
           {t('providers.selectedModels', {
@@ -162,8 +148,8 @@ const ProviderModelCatalogModal = ({
               <span>{catalog.length}</span>
             </div>
             <Button
-              type="text"
-              size="small"
+              variant="ghost"
+              size="sm"
               aria-label={
                 allCatalogModelsSelected
                   ? t('providers.deselectAllModels')
@@ -191,8 +177,8 @@ const ProviderModelCatalogModal = ({
                     <span>{models.length}</span>
                   </button>
                   <Button
-                    type="text"
-                    size="small"
+                    variant="ghost"
+                    size="sm"
                     aria-label={allSelected ? t('providers.removeGroup') : t('providers.addGroup')}
                     icon={allSelected ? <Minus size={15} /> : <Plus size={15} />}
                     onClick={() => toggleGroup(models)}
@@ -211,8 +197,8 @@ const ProviderModelCatalogModal = ({
                       </div>
                       {renderCapabilities(model)}
                       <Button
-                        type="text"
-                        size="small"
+                        variant="ghost"
+                        size="sm"
                         aria-label={added ? t('providers.removeModel') : t('providers.addModel')}
                         icon={added ? <Minus size={15} /> : <Plus size={15} />}
                         onClick={() => toggleModel(model.modelId)}
@@ -221,7 +207,7 @@ const ProviderModelCatalogModal = ({
                   )
                 })}
                 {expanded && models.length > limit && (
-                  <Button type="link" block onClick={() => showMore(group)}>
+                  <Button variant="ghost" block onClick={() => showMore(group)}>
                     {t('providers.showMore', { count: Math.min(100, models.length - limit) })}
                   </Button>
                 )}

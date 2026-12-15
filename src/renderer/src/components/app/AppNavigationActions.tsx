@@ -1,18 +1,13 @@
-/**
- * Renders global window and settings actions in either sidebar or titlebar form.
- */
-
-import { Button, Tooltip } from 'antd'
 import { Monitor, Moon, Pin, PinOff, Settings, Sun } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
-import { useTheme } from '@renderer/context/ThemeProvider'
-import type { AppSettingsPatch, NavbarPosition, ThemeMode } from '@shared/index'
-import { useAppDispatch, useAppSelector } from '@renderer/store'
-import { setPage } from '@renderer/store/appSlice'
-import styles from './AppNavigationActions.module.scss'
+import type { AppSettingsPatch, ThemeMode } from '@shared/index'
+import { useTranslation } from '@renderer/hooks/useTranslation'
+import { appStore } from '@renderer/state/AppStore'
+import { useAppSelector } from '@renderer/state/useAppStore'
+import { Button } from '@renderer/ui/Button'
+import { Tooltip } from '@renderer/ui/Feedback'
+import styles from './AppNavigationActions.module.css'
 
 interface AppNavigationActionsProps {
-  placement: NavbarPosition
   onSettingsChange: (patch: AppSettingsPatch) => Promise<void>
 }
 
@@ -22,21 +17,14 @@ const NEXT_THEME: Record<ThemeMode, ThemeMode> = {
   dark: 'system',
 }
 
-/** Displays pinning, theme, and settings actions in the configured navbar. */
 const AppNavigationActions = ({
-  placement,
   onSettingsChange,
 }: AppNavigationActionsProps): React.JSX.Element => {
-  const dispatch = useAppDispatch()
-  const page = useAppSelector((state) => state.app.page)
-  const settings = useAppSelector((state) => state.app.settings)
+  const page = useAppSelector((state) => state.page)
+  const settings = useAppSelector((state) => state.settings)
   const { t } = useTranslation()
-  const { theme } = useTheme()
-  const light = theme === 'light'
-  const tooltipPlacement = placement === 'left' ? 'right' : 'bottom'
-  const iconSize = placement === 'top' ? 16 : 18
+  const iconSize = 16
 
-  /** Returns the icon matching the persisted theme preference. */
   const themeIcon = (): React.JSX.Element => {
     if (settings.theme === 'light') return <Sun size={iconSize} />
     if (settings.theme === 'dark') return <Moon size={iconSize} />
@@ -44,33 +32,34 @@ const AppNavigationActions = ({
   }
 
   return (
-    <div className={`${styles.container} ${styles[placement]} no-drag`}>
-      <Tooltip placement={tooltipPlacement} title={t('settings.alwaysOnTop')}>
+    <div className={`${styles.container} no-drag`}>
+      <Tooltip placement="bottom" title={t('settings.alwaysOnTop')}>
         <Button
-          className={styles.actionButton ?? ''}
-          {...(settings.alwaysOnTop
-            ? { type: 'primary' as const, ...(light ? { ghost: true as const } : {}) }
-            : { type: 'text' as const })}
+          variant="ghost"
+          active={settings.alwaysOnTop}
+          className={styles.actionButton}
+          aria-label={t('settings.alwaysOnTop')}
           icon={settings.alwaysOnTop ? <Pin size={iconSize} /> : <PinOff size={iconSize} />}
           onClick={() => void onSettingsChange({ alwaysOnTop: !settings.alwaysOnTop })}
         />
       </Tooltip>
-      <Tooltip placement={tooltipPlacement} title={t(`themes.${settings.theme}`)}>
+      <Tooltip placement="bottom" title={t(`themes.${settings.theme}`)}>
         <Button
-          className={styles.actionButton ?? ''}
-          type="text"
+          variant="ghost"
+          className={styles.actionButton}
+          aria-label={t(`themes.${settings.theme}`)}
           icon={themeIcon()}
           onClick={() => void onSettingsChange({ theme: NEXT_THEME[settings.theme] })}
         />
       </Tooltip>
-      <Tooltip placement={tooltipPlacement} title={t('nav.settings')}>
+      <Tooltip placement="bottom" title={t('nav.settings')}>
         <Button
-          className={styles.actionButton ?? ''}
-          {...(page === 'settings'
-            ? { type: 'primary' as const, ...(light ? { ghost: true as const } : {}) }
-            : { type: 'text' as const })}
+          variant="ghost"
+          active={page === 'settings'}
+          className={styles.actionButton}
+          aria-label={t('nav.settings')}
           icon={<Settings size={iconSize} />}
-          onClick={() => dispatch(setPage('settings'))}
+          onClick={() => appStore.setPage(page === 'settings' ? 'home' : 'settings')}
         />
       </Tooltip>
     </div>

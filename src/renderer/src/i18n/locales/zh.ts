@@ -1,7 +1,3 @@
-/**
- * Chinese interface strings.
- */
-
 const zh = {
   app: {
     name: 'AI Chat',
@@ -18,6 +14,7 @@ const zh = {
     copied: '已复制',
     copyImageSource: '复制图片来源',
     saveImage: '图片另存为...',
+    previewImage: '预览图片',
   },
   providers: {
     title: '提供商',
@@ -233,12 +230,16 @@ const zh = {
   sidebar: {
     hideSidebar: '隐藏侧边栏',
     showSidebar: '显示侧边栏',
+    resize: '调整侧边栏大小',
   },
   conversations: {
     newConversation: '新聊天',
     renameConversation: '重命名对话',
     deleteAll: '删除所有对话',
     emptyTitle: '暂无对话',
+    pageStatus: '第 {{page}} / {{pages}} 页',
+    previousPage: '上一页',
+    nextPage: '下一页',
   },
   windowControls: {
     minimize: '最小化',
@@ -249,12 +250,25 @@ const zh = {
   settings: {
     title: '设置',
     general: '常规',
+    generalDescription: '主题、强调色、语言和界面偏好。',
+    appearanceDescription: '自定义主题、导航、缩放和窗口可见性。',
     display: '显示',
+    window: '窗口',
+    windowDescription: '管理原生窗口的行为和可见性。',
+    windowSection: '窗口行为',
     tray: '托盘',
+    trayDescription: '配置托盘图标以及关闭窗口时的行为。',
     updates: '更新',
+    updatesDescription: '让 AI Chat 保持最新并查看最新版本。',
     telemetry: '遥测',
+    privacy: '隐私',
+    privacyDescription: '管理匿名使用数据以及保留在此设备上的信息。',
     logging: '日志',
+    loggingDescription: '控制日志详细程度并打开日志文件。',
+    system: '系统',
+    systemDescription: '更新、日志和维护选项。',
     about: '关于',
+    aboutDescription: '应用详情、版本和源代码链接。',
     interfaceLanguage: '界面语言',
     interfaceLanguageDescription: '选择应用程序使用的语言。',
     timeFormat: '时间格式',
@@ -266,11 +280,20 @@ const zh = {
     displaySettings: '显示设置',
     theme: '主题',
     themeDescription: '选择应用程序的外观主题。',
-    navbarPosition: '导航栏位置',
-    navbarPositionDescription: '将全局导航控件放置在左侧或顶部。',
-    navbarPositions: {
-      left: '左侧',
-      top: '顶部',
+    accentColor: '强调色',
+    accentColorDescription: '选择按钮和控件使用的高亮颜色。',
+    accentColors: {
+      default: '默认',
+      orange: '橙色',
+      bark: '树皮色',
+      sage: '鼠尾草色',
+      olive: '橄榄色',
+      viridian: '翠绿色',
+      prussianGreen: '普鲁士绿',
+      blue: '蓝色',
+      purple: '紫色',
+      magenta: '品红色',
+      red: '红色',
     },
     zoomSettings: '缩放设置',
     pageZoom: '页面缩放',
@@ -298,6 +321,7 @@ const zh = {
     startMinimizedDescription: '启动时隐藏到系统托盘，而不是显示窗口。',
     trayUnavailable: 'Linux 上不支持系统托盘集成。',
     alwaysOnTop: '窗口置顶',
+    alwaysOnTopDescription: '让窗口始终显示在其他应用上方。',
     checkUpdatesOnStartup: '启动时检查更新',
     checkUpdatesOnStartupDescription: '应用启动时检查 GitHub 上是否有新的 AI Chat 版本。',
     checkUpdates: '检查',

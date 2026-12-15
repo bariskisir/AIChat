@@ -1,13 +1,10 @@
-/** Pan, zoom, copy, download, and dialog controls for SVG previews. */
-
 import type { RefObject } from 'react'
 import { useCallback, useEffect, useRef } from 'react'
-import { useTranslation } from 'react-i18next'
-import { App } from 'antd'
+import { useTranslation } from '@renderer/hooks/useTranslation'
+import { useTheme } from '@renderer/hooks/useTheme'
+import { useToast } from '@renderer/ui/Toast'
 import { svgPngBlobFrom, svgXmlBlobFrom } from '@renderer/utils/image'
-import { useTheme } from '@renderer/context/ThemeProvider'
 
-/** Options for configuring the image tooling. */
 export interface ImageToolsOptions {
   prefix: string
   imgSelector: string
@@ -15,7 +12,6 @@ export interface ImageToolsOptions {
   enableWheelZoom?: boolean
 }
 
-/** Creates the wheel handler that zooms a preview and consumes the event before page scrolling. */
 export const createWheelZoomHandler = (
   container: HTMLElement,
   zoom: (delta: number) => void,
@@ -30,7 +26,6 @@ export const createWheelZoomHandler = (
   }
 }
 
-/** Imperative preview controls backed by a container element. */
 export const useImageTools = (
   containerRef: RefObject<HTMLDivElement | null>,
   options: ImageToolsOptions,
@@ -43,7 +38,7 @@ export const useImageTools = (
   const transformRef = useRef({ scale: 1, x: 0, y: 0 })
   const { imgSelector, prefix, enableDrag, enableWheelZoom } = options
   const { t } = useTranslation()
-  const { message } = App.useApp()
+  const { showError, showSuccess } = useToast()
   const { theme } = useTheme()
 
   const getImgElement = useCallback(() => {
@@ -107,7 +102,6 @@ export const useImageTools = (
     const container = containerRef.current
     const startPos = { x: 0, y: 0 }
 
-    /** Applies the current pointer delta while an image is being dragged. */
     const handleMouseMove = (e: MouseEvent) => {
       const dx = e.clientX - startPos.x
       const dy = e.clientY - startPos.y
@@ -119,7 +113,6 @@ export const useImageTools = (
       e.preventDefault()
     }
 
-    /** Commits the final image translation and removes drag listeners. */
     const handleMouseUp = (e: MouseEvent) => {
       document.removeEventListener('mousemove', handleMouseMove)
       document.removeEventListener('mouseup', handleMouseUp)
@@ -132,7 +125,6 @@ export const useImageTools = (
       transformRef.current.y += dy
     }
 
-    /** Starts primary-button image panning from its current translated position. */
     const handleMouseDown = (e: MouseEvent) => {
       if (e.button !== 0) return
 
@@ -189,11 +181,11 @@ export const useImageTools = (
 
       const blob = await svgPngBlobFrom(imgElement)
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
-      message.success(t('common.copied'))
+      showSuccess(t('common.copied'))
     } catch {
-      message.error(t('codeBlock.copy.failed'))
+      showError(t('codeBlock.copy.failed'))
     }
-  }, [getCleanImgElement, message, t])
+  }, [getCleanImgElement, showError, showSuccess, t])
 
   const download = useCallback(
     async (format: 'svg' | 'png') => {
@@ -215,14 +207,13 @@ export const useImageTools = (
           URL.revokeObjectURL(pngUrl)
         }
       } catch {
-        message.error(t('codeBlock.download.failed'))
+        showError(t('codeBlock.download.failed'))
       }
     },
-    [getCleanImgElement, prefix, message, t],
+    [getCleanImgElement, prefix, showError, t],
   )
 
   useEffect(() => {
-    // theme is intentional: reset the viewport transform when the diagram re-renders
     void theme
     pan(0, 0, true)
     zoom(1, true)
@@ -231,7 +222,6 @@ export const useImageTools = (
   return { zoom, pan, copy, download }
 }
 
-/** Triggers a browser-style download of a blob URL. */
 const triggerDownload = (url: string, filename: string): void => {
   const link = document.createElement('a')
   link.href = url

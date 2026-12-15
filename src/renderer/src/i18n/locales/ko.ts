@@ -1,7 +1,3 @@
-/**
- * Korean interface strings.
- */
-
 const ko = {
   app: {
     name: 'AI Chat',
@@ -18,6 +14,7 @@ const ko = {
     copied: '복사됨',
     copyImageSource: '이미지 소스 복사',
     saveImage: '이미지를 다른 이름으로 저장...',
+    previewImage: '이미지 미리보기',
   },
   providers: {
     title: '제공자',
@@ -237,12 +234,16 @@ const ko = {
   sidebar: {
     hideSidebar: '사이드바 숨기기',
     showSidebar: '사이드바 표시',
+    resize: '사이드바 크기 조정',
   },
   conversations: {
     newConversation: '새 채팅',
     renameConversation: '대화 이름 변경',
     deleteAll: '모든 대화 삭제',
     emptyTitle: '아직 대화가 없습니다',
+    pageStatus: '{{page}} / {{pages}} 페이지',
+    previousPage: '이전 페이지',
+    nextPage: '다음 페이지',
   },
   windowControls: {
     minimize: '최소화',
@@ -253,12 +254,25 @@ const ko = {
   settings: {
     title: '설정',
     general: '일반',
+    generalDescription: '테마, 강조 색상, 언어 및 인터페이스 설정.',
+    appearanceDescription: '테마, 탐색, 확대/축소 및 창 표시 여부를 사용자 지정합니다.',
     display: '디스플레이',
+    window: '창',
+    windowDescription: '네이티브 창의 동작과 표시 여부를 관리합니다.',
+    windowSection: '창 동작',
     tray: '트레이',
+    trayDescription: '트레이 아이콘과 창을 닫을 때의 동작을 설정합니다.',
     updates: '업데이트',
+    updatesDescription: 'AI Chat을 최신 상태로 유지하고 최신 릴리스를 확인합니다.',
     telemetry: '원격 분석',
+    privacy: '개인정보',
+    privacyDescription: '익명 사용 데이터와 이 기기에 남는 정보를 관리합니다.',
     logging: '로깅',
+    loggingDescription: '로그 상세 수준을 설정하고 로그 파일을 엽니다.',
+    system: '시스템',
+    systemDescription: '업데이트, 로그 및 유지 관리 설정.',
     about: '정보',
+    aboutDescription: '애플리케이션 정보, 버전 및 소스 링크.',
     interfaceLanguage: '인터페이스 언어',
     interfaceLanguageDescription: '애플리케이션 표시 언어를 변경합니다.',
     timeFormat: '시간 형식',
@@ -270,11 +284,20 @@ const ko = {
     displaySettings: '디스플레이 설정',
     theme: '테마',
     themeDescription: '애플리케이션의 모양 테마를 선택합니다.',
-    navbarPosition: '탐색 모음 위치',
-    navbarPositionDescription: '탐색 컨트롤을 왼쪽 또는 위쪽에 배치합니다.',
-    navbarPositions: {
-      left: '왼쪽',
-      top: '위쪽',
+    accentColor: '강조 색상',
+    accentColorDescription: '버튼과 컨트롤에 사용할 강조 색상을 선택하세요.',
+    accentColors: {
+      default: '기본',
+      orange: '주황',
+      bark: '나무껍질',
+      sage: '세이지',
+      olive: '올리브',
+      viridian: '비리디언',
+      prussianGreen: '프러시안 그린',
+      blue: '파랑',
+      purple: '보라',
+      magenta: '마젠타',
+      red: '빨강',
     },
     zoomSettings: '확대/축소 설정',
     pageZoom: '페이지 확대/축소',
@@ -303,6 +326,7 @@ const ko = {
       '창을 표시하지 않고 시스템 트레이에 숨긴 상태로 애플리케이션을 시작합니다.',
     trayUnavailable: 'Linux에서는 시스템 트레이 통합을 사용할 수 없습니다.',
     alwaysOnTop: '항상 위에 표시',
+    alwaysOnTopDescription: '창을 다른 애플리케이션 위에 유지합니다.',
     checkUpdatesOnStartup: '시작 시 업데이트 확인',
     checkUpdatesOnStartupDescription: '애플리케이션 시작 시 GitHub 릴리스를 자동으로 확인합니다.',
     checkUpdates: '지금 확인',

@@ -1,18 +1,13 @@
-/**
- * Renders zoom-aware frameless-window controls for Windows and Linux.
- */
-
-import { Tooltip } from 'antd'
 import { Minus, Square, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useTranslation } from '@renderer/hooks/useTranslation'
 import { createLogger } from '@renderer/services/LoggerService'
-import { useAppSelector } from '@renderer/store'
-import styles from './WindowControls.module.scss'
+import { useAppSelector } from '@renderer/state/useAppStore'
+import { Tooltip } from '@renderer/ui/Feedback'
+import styles from './WindowControls.module.css'
 
 const logger = createLogger('WindowControls')
 
-/** Draws the overlapping-window symbol used while the window is maximized. */
 const RestoreIcon = (): React.JSX.Element => (
   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
     <rect x="2.5" y="5.5" width="8" height="8" rx="0.8" stroke="currentColor" />
@@ -20,9 +15,8 @@ const RestoreIcon = (): React.JSX.Element => (
   </svg>
 )
 
-/** Displays minimize, maximize/restore, and close actions inside the renderer titlebar. */
 const WindowControls = (): React.JSX.Element | null => {
-  const platform = useAppSelector((state) => state.app.platform)
+  const platform = useAppSelector((state) => state.platform)
   const [maximized, setMaximized] = useState(false)
   const { t } = useTranslation()
 
@@ -46,12 +40,10 @@ const WindowControls = (): React.JSX.Element | null => {
 
   if (platform === 'darwin') return null
 
-  /** Logs a failed native window action without leaving an unhandled rejection. */
   const runWindowAction = (action: () => Promise<void>, message: string): void => {
     void action().catch((error: unknown) => logger.warn(message, error))
   }
 
-  /** Toggles maximized state and synchronizes the icon immediately. */
   const toggleMaximized = (): void => {
     void window.app
       .toggleMaximizeWindow()
@@ -63,7 +55,7 @@ const WindowControls = (): React.JSX.Element | null => {
 
   return (
     <div className={`${styles.container} no-drag`}>
-      <Tooltip placement="bottom" title={t('windowControls.minimize')} mouseEnterDelay={0.6}>
+      <Tooltip placement="bottom" title={t('windowControls.minimize')}>
         <button
           type="button"
           className={styles.controlButton}
@@ -78,7 +70,6 @@ const WindowControls = (): React.JSX.Element | null => {
       <Tooltip
         placement="bottom"
         title={t(maximized ? 'windowControls.restore' : 'windowControls.maximize')}
-        mouseEnterDelay={0.6}
       >
         <button
           type="button"
@@ -89,7 +80,7 @@ const WindowControls = (): React.JSX.Element | null => {
           {maximized ? <RestoreIcon /> : <Square size={12} />}
         </button>
       </Tooltip>
-      <Tooltip placement="bottom" title={t('windowControls.close')} mouseEnterDelay={0.6}>
+      <Tooltip placement="bottom" title={t('windowControls.close')}>
         <button
           type="button"
           className={`${styles.controlButton} ${styles.closeButton}`}

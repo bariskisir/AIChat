@@ -1,7 +1,3 @@
-/**
- * Turkish interface strings.
- */
-
 const tr = {
   app: {
     name: 'AI Chat',
@@ -18,6 +14,7 @@ const tr = {
     copied: 'Kopyalandı',
     copyImageSource: 'Görsel Kaynağını Kopyala',
     saveImage: 'Görseli Farklı Kaydet...',
+    previewImage: 'Görseli önizle',
   },
   providers: {
     title: 'Sağlayıcılar',
@@ -238,12 +235,16 @@ const tr = {
   sidebar: {
     hideSidebar: 'Sohbetleri gizle',
     showSidebar: 'Sohbetleri göster',
+    resize: 'Kenar çubuğunu yeniden boyutlandır',
   },
   conversations: {
     newConversation: 'Yeni Sohbet',
     renameConversation: 'Sohbeti yeniden adlandır',
     deleteAll: 'Tüm sohbetleri sil',
     emptyTitle: 'Henüz sohbet yok',
+    pageStatus: 'Sayfa {{page}} / {{pages}}',
+    previousPage: 'Önceki sayfa',
+    nextPage: 'Sonraki sayfa',
   },
   windowControls: {
     minimize: 'Simge durumuna küçült',
@@ -254,12 +255,25 @@ const tr = {
   settings: {
     title: 'Ayarlar',
     general: 'Genel',
+    generalDescription: 'Tema, vurgu rengi, dil ve arayüz tercihleri.',
+    appearanceDescription: 'Tema, gezinme, yakınlaştırma ve pencere görünürlüğünü özelleştirin.',
     display: 'Görünüm',
+    window: 'Pencere',
+    windowDescription: 'Yerel pencere davranışını ve görünürlüğünü yönetin.',
+    windowSection: 'Pencere davranışı',
     tray: 'Sistem Tepsisi',
+    trayDescription: 'Tepsi simgesini ve pencere kapatıldığında davranışını yapılandırın.',
     updates: 'Güncellemeler',
+    updatesDescription: 'AI Chat’i güncel tutun ve en son sürümü inceleyin.',
     telemetry: 'Telemetri',
+    privacy: 'Gizlilik',
+    privacyDescription: 'Anonim kullanım verilerini ve bu cihazda kalanları yönetin.',
     logging: 'Günlükleme',
+    loggingDescription: 'Günlük ayrıntı düzeyini ayarlayın ve günlük dosyalarını açın.',
+    system: 'Sistem',
+    systemDescription: 'Güncellemeler, günlükler ve bakım seçenekleri.',
     about: 'Hakkında',
+    aboutDescription: 'Uygulama bilgileri, sürüm ve kaynak bağlantıları.',
     interfaceLanguage: 'Arayüz dili',
     interfaceLanguageDescription: 'Uygulamada kullanılan dili seçin.',
     timeFormat: 'Saat biçimi',
@@ -271,11 +285,20 @@ const tr = {
     displaySettings: 'Görünüm',
     theme: 'Tema',
     themeDescription: 'Uygulamanın renk temasını seçin.',
-    navbarPosition: 'Gezinme konumu',
-    navbarPositionDescription: 'Genel gezinmeyi sola veya üste yerleştirin.',
-    navbarPositions: {
-      left: 'Sol',
-      top: 'Üst',
+    accentColor: 'Vurgu rengi',
+    accentColorDescription: 'Düğmelerde ve denetimlerde kullanılan vurgu rengini seçin.',
+    accentColors: {
+      default: 'Varsayılan',
+      orange: 'Turuncu',
+      bark: 'Ağaç Kabuğu',
+      sage: 'Adaçayı',
+      olive: 'Zeytin',
+      viridian: 'Zümrüt',
+      prussianGreen: 'Prusya Yeşili',
+      blue: 'Mavi',
+      purple: 'Mor',
+      magenta: 'Eflatun',
+      red: 'Kırmızı',
     },
     zoomSettings: 'Yakınlaştırma',
     pageZoom: 'Sayfa yakınlaştırma',
@@ -305,6 +328,7 @@ const tr = {
       'Uygulamayı pencereyi göstermek yerine sistem tepsisinde gizli olarak başlatın.',
     trayUnavailable: 'Sistem tepsisi bütünleştirmesi Linux üzerinde kullanılamıyor.',
     alwaysOnTop: 'Her zaman üstte',
+    alwaysOnTopDescription: 'Pencereyi diğer uygulamaların üzerinde tut.',
     checkUpdatesOnStartup: 'Başlangıçta güncellemeleri denetle',
     checkUpdatesOnStartupDescription:
       'Uygulama açıldığında GitHub üzerinde yeni AI Chat sürümünü denetle.',

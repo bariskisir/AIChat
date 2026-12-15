@@ -1,9 +1,7 @@
-/** Live preview for Graphviz (dot / graphviz) diagram blocks. */
-
 import { memo, useCallback } from 'react'
 import type * as VizModule from '@viz-js/viz'
 import ImagePreviewLayout from './ImagePreviewLayout'
-import styles from '../../MessageBubble.module.scss'
+import styles from '../../MessageBubble.module.css'
 import type { BasicPreviewHandles, BasicPreviewProps } from './types'
 import { renderSvgInShadowHost } from './renderSvgInShadowHost'
 import { useDebouncedRender } from './useDebouncedRender'
@@ -13,7 +11,6 @@ type VizInstance = Awaited<ReturnType<typeof VizModule.instance>>
 let vizInstance: VizInstance | null = null
 let vizLoading: Promise<VizInstance> | null = null
 
-/** Loads the Viz engine once and reuses the instance. */
 const getVizInstance = (): Promise<VizInstance> => {
   if (vizInstance) return Promise.resolve(vizInstance)
   if (vizLoading) return vizLoading
@@ -35,7 +32,6 @@ export interface GraphvizPreviewProps extends BasicPreviewProps {
   ref?: React.RefObject<BasicPreviewHandles | null> | undefined
 }
 
-/** Renders Graphviz source into the shadow DOM with debounced updates. */
 const GraphvizPreview = ({ children, ref }: GraphvizPreviewProps) => {
   const renderGraphviz = useCallback(async (content: string, container: HTMLDivElement) => {
     const viz = await getVizInstance()

@@ -1,7 +1,4 @@
-/** Renders one message with Markdown, reasoning, citations, token usage, and direct actions. */
-
 import { memo, useMemo, useRef, useState } from 'react'
-import { Button, Image as AntImage, Tooltip } from 'antd'
 import { Bot, Copy, GitBranch, Pencil, RefreshCw, Trash2, User, Users } from 'lucide-react'
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import type { PluggableList } from 'unified'
@@ -11,8 +8,10 @@ import remarkCjkFriendly from 'remark-cjk-friendly'
 import remarkGfm from 'remark-gfm'
 import remarkAlert from 'remark-github-blockquote-alert'
 import remarkMath from 'remark-math'
-import { useTranslation } from 'react-i18next'
 import { estimateTextTokens, type ChatMessage } from '@shared/index'
+import { useTranslation } from '@renderer/hooks/useTranslation'
+import { Button } from '@renderer/ui/Button'
+import { Tooltip } from '@renderer/ui/Feedback'
 import { withCitationTags } from '@renderer/utils/citations'
 import {
   clampText,
@@ -28,19 +27,17 @@ import 'remark-github-blockquote-alert/alert.css'
 import ThinkingBlock from './ThinkingBlock'
 import SearchBlock from './SearchBlock'
 import TokenUsageCard from './TokenUsageCard'
+import { ImageLightboxProvider } from './markdown/ImageLightbox'
 import { useStableMarkdownComponents } from './markdown/markdownComponents'
 import remarkDisableConstructs from './markdown/remarkDisableConstructs'
 import rehypeHeadingIds from './markdown/rehypeHeadingIds'
 import rehypeScalableSvg from './markdown/rehypeScalableSvg'
-import styles from './MessageBubble.module.scss'
+import styles from './MessageBubble.module.css'
 
-/** Raw HTML elements permitted in model output. */
 const ALLOWED_ELEMENTS =
   /<(style|p|div|span|b|i|strong|em|ul|ol|li|table|tr|td|th|thead|tbody|h[1-6]|blockquote|pre|code|br|hr|svg|path|circle|rect|line|polyline|polygon|text|g|defs|title|desc|tspan|sub|sup|details|summary)/i
-/** Raw HTML elements never rendered from model output. */
 const DISALLOWED_ELEMENTS = ['iframe', 'script']
 
-/** User interactions exposed by one message row. */
 export interface MessageBubbleProps {
   message: ChatMessage
   modelLabel: string
@@ -52,16 +49,13 @@ export interface MessageBubbleProps {
   onBranch: () => void
 }
 
-/** Allows regular safe Markdown URLs plus generated in-memory image data URLs. */
 const transformUrl = (url: string): string => {
   if (url.startsWith('data:image/png') || url.startsWith('data:image/jpeg')) return url
   const transformed = defaultUrlTransform(url)
-  // Cherry 2.0.10: stop rewriting unlinkable links/images into [blocked]; keep http(s) hrefs.
   if (!transformed && /^https?:\/\//i.test(url)) return url
   return transformed
 }
 
-/** Displays a durable user or assistant message and its context-sensitive direct actions. */
 const MessageBubble = ({
   message,
   modelLabel,
@@ -87,9 +81,6 @@ const MessageBubble = ({
     ? getModelLogo(message.model ? { modelId: message.model.modelId } : undefined)
     : undefined
 
-  // A message streamed in this session stays open: collapsing text the reader is
-  // already following the moment the stream ends would be worse than the cost of
-  // rendering it. Reloaded history has no such context and starts collapsed.
   const streamedHereRef = useRef(false)
   if (message.status === 'streaming') streamedHereRef.current = true
   const [showFullContent, setShowFullContent] = useState(false)
@@ -102,8 +93,6 @@ const MessageBubble = ({
   )
 
   const markdownContent = useMemo(() => {
-    // Skipping every transform while collapsed is the point: none of them should
-    // ever run across a multi-hundred-kilobyte body just to render a summary.
     if (collapsed) return ''
     const padded = withCitationTags(message.content, message.citations ?? [])
     const viewContent =
@@ -141,30 +130,9 @@ const MessageBubble = ({
 
   const components = useStableMarkdownComponents(message)
 
-  /** True when the message renders multiple images, enabling grouped prev/next preview. */
-  const hasMultipleImages = useMemo(() => {
-    if (collapsed) return false
-    const images = message.content.match(/!\[[^\]]*\]\([^)]*\)/g) ?? []
-    return images.length > 1
-  }, [collapsed, message.content])
-
-  /** Copies only the readable message content to the system clipboard. */
   const copyMessage = async (): Promise<void> => {
     await navigator.clipboard.writeText(message.content)
   }
-
-  /** Renders the message body, grouped so multiple images share prev/next navigation. */
-  const markdownElement = (
-    <ReactMarkdown
-      remarkPlugins={remarkPlugins}
-      rehypePlugins={rehypePlugins}
-      components={components}
-      disallowedElements={DISALLOWED_ELEMENTS}
-      urlTransform={transformUrl}
-    >
-      {markdownContent}
-    </ReactMarkdown>
-  )
 
   return (
     <article
@@ -233,21 +201,27 @@ const MessageBubble = ({
                     characters: formatCharacterCount(message.content.length),
                   })}
                 </span>
-                <Button type="link" size="small" onClick={() => setShowFullContent(true)}>
+                <Button variant="ghost" size="sm" onClick={() => setShowFullContent(true)}>
                   {t('chat.showFullText')}
                 </Button>
               </div>
             </div>
           ) : message.content ? (
             <>
-              {hasMultipleImages ? (
-                <AntImage.PreviewGroup>{markdownElement}</AntImage.PreviewGroup>
-              ) : (
-                markdownElement
-              )}
+              <ImageLightboxProvider>
+                <ReactMarkdown
+                  remarkPlugins={remarkPlugins}
+                  rehypePlugins={rehypePlugins}
+                  components={components}
+                  disallowedElements={DISALLOWED_ELEMENTS}
+                  urlTransform={transformUrl}
+                >
+                  {markdownContent}
+                </ReactMarkdown>
+              </ImageLightboxProvider>
               {showFullContent && (
                 <div className={styles.longTextBar}>
-                  <Button type="link" size="small" onClick={() => setShowFullContent(false)}>
+                  <Button variant="ghost" size="sm" onClick={() => setShowFullContent(false)}>
                     {t('chat.hideFullText')}
                   </Button>
                 </div>
@@ -267,8 +241,9 @@ const MessageBubble = ({
         <div className={styles.actions}>
           <Tooltip title={t('chat.copy')}>
             <Button
-              type="text"
-              size="small"
+              variant="ghost"
+              size="sm"
+              aria-label={t('chat.copy')}
               icon={<Copy size={14} />}
               onClick={() => void copyMessage()}
             />
@@ -277,16 +252,18 @@ const MessageBubble = ({
             <>
               <Tooltip title={t('chat.regenerate')}>
                 <Button
-                  type="text"
-                  size="small"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t('chat.regenerate')}
                   icon={<RefreshCw size={14} />}
                   onClick={onRegenerate}
                 />
               </Tooltip>
               <Tooltip title={t('chat.anotherModel')}>
                 <Button
-                  type="text"
-                  size="small"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t('chat.anotherModel')}
                   icon={<Users size={14} />}
                   onClick={onAnotherModel}
                 />
@@ -294,17 +271,30 @@ const MessageBubble = ({
             </>
           ) : (
             <Tooltip title={t('common.edit')}>
-              <Button type="text" size="small" icon={<Pencil size={14} />} onClick={onEdit} />
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={t('common.edit')}
+                icon={<Pencil size={14} />}
+                onClick={onEdit}
+              />
             </Tooltip>
           )}
           <Tooltip title={t('chat.newBranch')}>
-            <Button type="text" size="small" icon={<GitBranch size={14} />} onClick={onBranch} />
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t('chat.newBranch')}
+              icon={<GitBranch size={14} />}
+              onClick={onBranch}
+            />
           </Tooltip>
           <Tooltip title={t('common.delete')}>
             <Button
-              type="text"
-              danger
-              size="small"
+              variant="ghost"
+              size="sm"
+              aria-label={t('common.delete')}
+              className={styles.deleteAction}
               icon={<Trash2 size={14} />}
               onClick={onDelete}
             />

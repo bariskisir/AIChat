@@ -1,0 +1,11 @@
+.container {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.actionButton {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+}

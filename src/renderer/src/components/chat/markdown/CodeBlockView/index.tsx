@@ -1,6 +1,3 @@
-/** Code block with hover toolbar, source/preview/split views, and diagram previews. */
-
-import { App, Dropdown, Tooltip } from 'antd'
 import {
   Check,
   ChevronsDownUp,
@@ -18,8 +15,11 @@ import {
   WrapText as WrapIcon,
 } from 'lucide-react'
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
-import styles from '../../MessageBubble.module.scss'
+import { useTranslation } from '@renderer/hooks/useTranslation'
+import { FloatingMenu, type MenuItem } from '@renderer/ui/DropdownMenu'
+import { Tooltip } from '@renderer/ui/Feedback'
+import { useToast } from '@renderer/ui/Toast'
+import styles from '../../MessageBubble.module.css'
 import { MAX_COLLAPSED_CODE_HEIGHT, SPECIAL_VIEW_COMPONENTS, SPECIAL_VIEWS } from './constants'
 import type { BasicPreviewHandles, ViewMode } from './types'
 
@@ -38,7 +38,6 @@ interface ToolSpec {
   children?: Array<{ id: string; icon: React.ReactNode; tooltip: string; onClick: () => void }>
 }
 
-/** Maps a language name to its file extension for downloads. */
 const getExtensionByLanguage = (language: string): string => {
   const extensions: Record<string, string> = {
     bash: '.sh',
@@ -73,50 +72,53 @@ const getExtensionByLanguage = (language: string): string => {
   return extensions[language] ?? ''
 }
 
-/** One hover toolbar button. */
 const ToolButton = ({ tool }: { tool: ToolSpec }) => {
-  const mainTool = tool.tooltip ? (
-    <Tooltip title={tool.tooltip} mouseEnterDelay={0.5} mouseLeaveDelay={0}>
-      <button
-        type="button"
-        className={styles.codeBlockTool}
-        onClick={tool.onClick}
-        aria-label={tool.tooltip}
-      >
-        {tool.icon}
-      </button>
-    </Tooltip>
-  ) : (
-    <button type="button" className={styles.codeBlockTool} onClick={tool.onClick}>
+  const [menuAnchor, setMenuAnchor] = useState<{ x: number; y: number } | null>(null)
+  const hasMenu = Boolean(tool.children?.length)
+  const menuItems: MenuItem[] = (tool.children ?? []).map((child) => ({
+    key: child.id,
+    label: child.tooltip,
+    icon: child.icon,
+    onSelect: child.onClick,
+  }))
+
+  const button = (
+    <button
+      type="button"
+      className={styles.codeBlockTool}
+      aria-label={tool.tooltip}
+      aria-haspopup={hasMenu ? 'menu' : undefined}
+      onClick={(event) => {
+        if (!hasMenu) {
+          tool.onClick?.()
+          return
+        }
+        const rect = event.currentTarget.getBoundingClientRect()
+        setMenuAnchor({ x: rect.left, y: rect.bottom + 4 })
+      }}
+    >
       {tool.icon}
     </button>
   )
 
-  if (tool.children?.length) {
-    return (
-      <Dropdown
-        menu={{
-          items: tool.children.map((child) => ({
-            key: child.id,
-            label: child.tooltip,
-            icon: child.icon,
-            onClick: child.onClick,
-          })),
-        }}
-        trigger={['click']}
-      >
-        {mainTool}
-      </Dropdown>
-    )
-  }
-
-  return mainTool
+  return (
+    <>
+      {tool.tooltip ? <Tooltip title={tool.tooltip}>{button}</Tooltip> : button}
+      {hasMenu && (
+        <FloatingMenu
+          open={menuAnchor !== null}
+          anchor={menuAnchor}
+          items={menuItems}
+          onClose={() => setMenuAnchor(null)}
+        />
+      )}
+    </>
+  )
 }
 
-/** Code block with copy/download/view-source/split/expand/wrap toolbar. */
 const CodeBlockView = memo(({ children, language }: CodeBlockViewProps) => {
   const { t } = useTranslation()
-  const { message } = App.useApp()
+  const { showError, showSuccess } = useToast()
 
   const [viewState, setViewState] = useState({
     mode: 'special' as ViewMode,
@@ -169,7 +171,6 @@ const CodeBlockView = memo(({ children, language }: CodeBlockViewProps) => {
     const sourceView = sourceViewRef.current
     if (!sourceView) return
 
-    /** Updates the measured source height without scheduling redundant renders. */
     const reportHeight = (): void => {
       startTransition(() => {
         setSourceScrollHeight((prev) =>
@@ -189,11 +190,11 @@ const CodeBlockView = memo(({ children, language }: CodeBlockViewProps) => {
       await navigator.clipboard.writeText(children.trimEnd())
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
-      message.success(t('codeBlock.copy.success'))
+      showSuccess(t('codeBlock.copy.success'))
     } catch {
-      message.error(t('codeBlock.copy.failed'))
+      showError(t('codeBlock.copy.failed'))
     }
-  }, [children, message, t])
+  }, [children, showError, showSuccess, t])
 
   const handleCopyImage = useCallback(async () => {
     try {
@@ -201,9 +202,9 @@ const CodeBlockView = memo(({ children, language }: CodeBlockViewProps) => {
       setCopiedImage(true)
       setTimeout(() => setCopiedImage(false), 2000)
     } catch {
-      message.error(t('codeBlock.copy.failed'))
+      showError(t('codeBlock.copy.failed'))
     }
-  }, [message, t])
+  }, [showError, t])
 
   const handleDownloadSource = useCallback(async () => {
     const fileName = `${language}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '')}`
@@ -227,7 +228,6 @@ const CodeBlockView = memo(({ children, language }: CodeBlockViewProps) => {
         <FileCode className={styles.codeBlockToolIcon} />
       ),
       tooltip: t('codeBlock.copy.source'),
-      /** Copies the raw source text for this code block. */
       onClick: () => void handleCopySource(),
     })
 
@@ -241,7 +241,6 @@ const CodeBlockView = memo(({ children, language }: CodeBlockViewProps) => {
           <Image className={styles.codeBlockToolIcon} />
         ),
         tooltip: t('preview.copy.image'),
-        /** Copies the rendered preview as an image. */
         onClick: () => void handleCopyImage(),
       })
     }
@@ -251,7 +250,6 @@ const CodeBlockView = memo(({ children, language }: CodeBlockViewProps) => {
         id: 'download-source',
         icon: <FileCode size="1rem" />,
         tooltip: t('codeBlock.download.source'),
-        /** Downloads the raw source using its language-specific extension. */
         onClick: () => void handleDownloadSource(),
       },
     ]
@@ -261,14 +259,12 @@ const CodeBlockView = memo(({ children, language }: CodeBlockViewProps) => {
           id: 'download-svg',
           icon: <CodeXml size="1rem" />,
           tooltip: t('codeBlock.download.svg'),
-          /** Downloads the current preview as an SVG document. */
           onClick: () => void specialViewRef.current?.download('svg'),
         },
         {
           id: 'download-png',
           icon: <Image size="1rem" />,
           tooltip: t('codeBlock.download.png'),
-          /** Downloads the current preview as a PNG image. */
           onClick: () => void specialViewRef.current?.download('png'),
         },
       )
@@ -292,7 +288,6 @@ const CodeBlockView = memo(({ children, language }: CodeBlockViewProps) => {
             <CodeXml className={styles.codeBlockToolIcon} />
           ),
         tooltip: viewMode === 'source' ? t('preview.label') : t('preview.source'),
-        /** Toggles between raw source and the rendered preview. */
         onClick: () => setViewMode(viewMode === 'source' ? 'special' : 'source'),
       })
     }
@@ -322,9 +317,7 @@ const CodeBlockView = memo(({ children, language }: CodeBlockViewProps) => {
           <ChevronsUpDown className={styles.codeBlockToolIcon} />
         ),
         tooltip: shouldExpand ? t('codeBlock.collapse') : t('codeBlock.expand'),
-        /** Reports whether the source is tall enough to expose expansion controls. */
         visible: () => expandable,
-        /** Toggles the source height between collapsed and expanded states. */
         onClick: () => setExpandOverride((prev) => !prev),
       })
 
@@ -337,9 +330,7 @@ const CodeBlockView = memo(({ children, language }: CodeBlockViewProps) => {
           <WrapIcon className={styles.codeBlockToolIcon} />
         ),
         tooltip: shouldWrap ? t('codeBlock.wrap.off') : t('codeBlock.wrap.on'),
-        /** Keeps the wrapping control available for every source block. */
         visible: () => true,
-        /** Toggles long-line wrapping for the source view. */
         onClick: () => setWrapOverride((prev) => !prev),
       })
     }
@@ -432,7 +423,7 @@ const CodeBlockView = memo(({ children, language }: CodeBlockViewProps) => {
           ? quickTools.map((tool) => <ToolButton key={tool.id} tool={tool} />)
           : null}
         {quickTools.length > 1 && (
-          <Tooltip title={t('codeBlock.more')} mouseEnterDelay={0.5}>
+          <Tooltip title={t('codeBlock.more')}>
             <button
               type="button"
               className={`${styles.codeBlockTool} ${showQuickTools ? styles.codeBlockToolActive : ''}`}

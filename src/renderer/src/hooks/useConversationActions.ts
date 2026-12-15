@@ -1,19 +1,9 @@
-/**
- * Exposes renderer commands for conversation workspace management.
- */
-
 import { useCallback } from 'react'
-import { App as AntdApp } from 'antd'
-import { useTranslation } from 'react-i18next'
+import { useTranslation } from '@renderer/hooks/useTranslation'
 import { createLogger } from '@renderer/services/LoggerService'
-import { useAppDispatch, useAppSelector } from '@renderer/store'
-import {
-  addConversationSummary,
-  removeConversationSummary,
-  replaceCurrentConversation,
-  replaceConversationSummary,
-  setCurrentConversation,
-} from '@renderer/store/appSlice'
+import { appStore } from '@renderer/state/AppStore'
+import { useAppSelector } from '@renderer/state/useAppStore'
+import { useToast } from '@renderer/ui/Toast'
 import { toConversationSummary } from '@renderer/utils/formatters'
 import {
   forgetInFlightConversation,
@@ -23,15 +13,12 @@ import {
 const logger = createLogger('ConversationActions')
 let selectionRevision = 0
 
-/** Returns stable local conversation management commands. */
 export const useConversationActions = () => {
-  const dispatch = useAppDispatch()
-  const conversations = useAppSelector((state) => state.app.conversations)
-  const currentConversationId = useAppSelector((state) => state.app.currentConversation?.id ?? null)
-  const { message } = AntdApp.useApp()
+  const conversations = useAppSelector((state) => state.conversations)
+  const currentConversationId = useAppSelector((state) => state.currentConversation?.id ?? null)
+  const { showError } = useToast()
   const { t } = useTranslation()
 
-  /** Loads a complete conversation from local storage. */
   const openConversation = useCallback(
     async (id: string): Promise<void> => {
       const revision = ++selectionRevision
@@ -39,16 +26,18 @@ export const useConversationActions = () => {
         const conversation = await window.app.getConversation(id)
         if (!conversation) {
           forgetInFlightConversation(id)
-          dispatch(removeConversationSummary(id))
+          appStore.removeConversationSummary(id)
           if (conversations.length === 1) {
             const replacement = await window.app.createConversation()
-            dispatch(addConversationSummary(toConversationSummary(replacement)))
-            if (revision === selectionRevision) dispatch(setCurrentConversation(replacement))
+            appStore.addConversationSummary(toConversationSummary(replacement))
+            if (revision === selectionRevision) appStore.setCurrentConversation(replacement)
           } else if (currentConversationId === id) {
             const next = conversations.find((item) => item.id !== id)
             if (next) {
               const loaded = await window.app.getConversation(next.id)
-              if (loaded && revision === selectionRevision) dispatch(setCurrentConversation(loaded))
+              if (loaded && revision === selectionRevision) {
+                appStore.setCurrentConversation(loaded)
+              }
             }
           }
           return
@@ -56,7 +45,7 @@ export const useConversationActions = () => {
         const inFlight = getInFlightConversation(id)
         if (inFlight) {
           if (revision !== selectionRevision) return
-          dispatch(setCurrentConversation(inFlight))
+          appStore.setCurrentConversation(inFlight)
           void window.app.saveConversation(inFlight).catch((error: unknown) => {
             logger.error('In-flight conversation could not be persisted.', error)
           })
@@ -65,57 +54,54 @@ export const useConversationActions = () => {
           }
           return
         }
-        if (revision === selectionRevision) dispatch(setCurrentConversation(conversation))
+        if (revision === selectionRevision) appStore.setCurrentConversation(conversation)
       } catch (error) {
         if (revision !== selectionRevision) return
         logger.error('Conversation could not be loaded.', error)
-        void message.error(t('errors.generic'))
+        showError(t('errors.generic'))
       }
     },
-    [dispatch, message, conversations, currentConversationId, t],
+    [conversations, currentConversationId, showError, t],
   )
 
-  /** Creates and selects a new conversation workspace. */
   const createConversation = useCallback(async (): Promise<void> => {
     const revision = ++selectionRevision
     try {
       const conversation = await window.app.createConversation()
-      dispatch(addConversationSummary(toConversationSummary(conversation)))
-      if (revision === selectionRevision) dispatch(setCurrentConversation(conversation))
+      appStore.addConversationSummary(toConversationSummary(conversation))
+      if (revision === selectionRevision) appStore.setCurrentConversation(conversation)
     } catch (error) {
       logger.error('Conversation workspace could not be created.', error)
-      void message.error(t('errors.generic'))
+      showError(t('errors.generic'))
     }
-  }, [dispatch, message, t])
+  }, [showError, t])
 
-  /** Renames a conversation and synchronizes the active document and summary. */
   const renameConversation = useCallback(
     async (id: string, title: string): Promise<boolean> => {
       try {
         const conversation = await window.app.renameConversation(id, title)
-        dispatch(replaceCurrentConversation(conversation))
-        dispatch(replaceConversationSummary(toConversationSummary(conversation)))
+        appStore.replaceCurrentConversation(conversation)
+        appStore.replaceConversationSummary(toConversationSummary(conversation))
         return true
       } catch (error) {
         logger.error('Conversation could not be renamed.', error)
-        void message.error(t('errors.generic'))
+        showError(t('errors.generic'))
         return false
       }
     },
-    [dispatch, message, t],
+    [showError, t],
   )
 
-  /** Deletes one conversation; the final conversation is always replaced by a fresh empty one. */
   const deleteConversation = useCallback(
     async (id: string): Promise<void> => {
       const revision = ++selectionRevision
       try {
         const result = await window.app.deleteConversation(id)
         if (!result.deleted) return
-        dispatch(removeConversationSummary(id))
+        appStore.removeConversationSummary(id)
         if (result.replacement) {
-          dispatch(addConversationSummary(toConversationSummary(result.replacement)))
-          if (revision === selectionRevision) dispatch(setCurrentConversation(result.replacement))
+          appStore.addConversationSummary(toConversationSummary(result.replacement))
+          if (revision === selectionRevision) appStore.setCurrentConversation(result.replacement)
           return
         }
 
@@ -124,32 +110,31 @@ export const useConversationActions = () => {
         const nextConversation =
           remaining[0] !== undefined ? await window.app.getConversation(remaining[0].id) : null
         if (nextConversation) {
-          if (revision === selectionRevision) dispatch(setCurrentConversation(nextConversation))
+          if (revision === selectionRevision) appStore.setCurrentConversation(nextConversation)
           return
         }
         const fresh = await window.app.createConversation()
-        dispatch(addConversationSummary(toConversationSummary(fresh)))
-        if (revision === selectionRevision) dispatch(setCurrentConversation(fresh))
+        appStore.addConversationSummary(toConversationSummary(fresh))
+        if (revision === selectionRevision) appStore.setCurrentConversation(fresh)
       } catch (error) {
         logger.error('Conversation could not be deleted.', error)
-        void message.error(t('errors.generic'))
+        showError(t('errors.generic'))
       }
     },
-    [currentConversationId, dispatch, conversations, message, t],
+    [conversations, currentConversationId, showError, t],
   )
 
-  /** Deletes every topic and leaves a fresh empty conversation selected. */
   const deleteAllConversations = useCallback(async (): Promise<void> => {
     try {
       const conversation = await window.app.deleteAllConversations()
-      for (const item of conversations) dispatch(removeConversationSummary(item.id))
-      dispatch(addConversationSummary(toConversationSummary(conversation)))
-      dispatch(setCurrentConversation(conversation))
+      for (const item of conversations) appStore.removeConversationSummary(item.id)
+      appStore.addConversationSummary(toConversationSummary(conversation))
+      appStore.setCurrentConversation(conversation)
     } catch (error) {
       logger.error('Conversations could not be deleted.', error)
-      void message.error(t('errors.generic'))
+      showError(t('errors.generic'))
     }
-  }, [dispatch, conversations, message, t])
+  }, [conversations, showError, t])
 
   return {
     createConversation,

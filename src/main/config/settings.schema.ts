@@ -1,10 +1,8 @@
-/** Centralizes persisted and IPC settings validation. */
-
 import {
+  ACCENT_COLORS,
   APP_LOCALES,
   DEFAULT_SETTINGS,
   LOG_LEVELS,
-  NAVBAR_POSITIONS,
   PAGE_ZOOM_LIMITS,
   TIME_FORMATS,
   THEME_MODES,
@@ -18,7 +16,7 @@ const settingsFieldsSchema = z.object({
   revision: z.literal(1),
   language: z.enum(APP_LOCALES),
   theme: z.enum(THEME_MODES),
-  navbarPosition: z.enum(NAVBAR_POSITIONS),
+  accentColor: z.enum(ACCENT_COLORS),
   pageZoom: z.number().min(PAGE_ZOOM_LIMITS.min).max(PAGE_ZOOM_LIMITS.max),
   timeFormat: z.enum(TIME_FORMATS),
   alwaysOnTop: z.boolean(),
@@ -57,13 +55,11 @@ export const settingsPatchSchema = settingsFieldsSchema
   .strict()
   .refine((patch) => Object.keys(patch).length > 0, 'At least one setting must be provided.')
 
-/** Returns an object record only when a persisted value can contain named settings. */
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
 
-/** Merges persisted settings over the defaults and forces the current revision. */
 export const parsePersistedSettings = (input: unknown): AppSettings => {
   const persisted = asRecord(input)
   if (!persisted) return structuredClone(DEFAULT_SETTINGS)

@@ -1,8 +1,4 @@
-/** Composes the topic header, streamed timeline, and chat tools. */
-
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { App, Button, Input, Modal, Tooltip } from 'antd'
-import type { TextAreaRef } from 'antd/es/input/TextArea'
 import {
   Eraser,
   Image,
@@ -13,7 +9,6 @@ import {
   Send,
   Square,
 } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import {
   estimateTextTokens,
   getProviderReasoningEfforts,
@@ -28,16 +23,14 @@ import {
 import { useConversationActions } from '@renderer/hooks/useConversationActions'
 import { useInputHistory } from '@renderer/hooks/useInputHistory'
 import { shouldHandleInputHistoryNavigation } from '@renderer/hooks/inputHistoryNavigation'
+import { useTranslation } from '@renderer/hooks/useTranslation'
 import { createLogger } from '@renderer/services/LoggerService'
-import { useAppDispatch, useAppSelector } from '@renderer/store'
-import {
-  addConversationSummary,
-  replaceConversationSummary,
-  setCurrentConversation,
-  setProviders,
-  setConversationGenerating,
-  setTitleGeneratingConversationId,
-} from '@renderer/store/appSlice'
+import { appStore } from '@renderer/state/AppStore'
+import { useAppSelector } from '@renderer/state/useAppStore'
+import { Button } from '@renderer/ui/Button'
+import { Tooltip } from '@renderer/ui/Feedback'
+import { ConfirmModal, Modal } from '@renderer/ui/Modal'
+import { useToast } from '@renderer/ui/Toast'
 import { toConversationSummary } from '@renderer/utils/formatters'
 import {
   forgetInFlightConversation,
@@ -55,18 +48,18 @@ import MessageBubble from './MessageBubble'
 import ModelSelect, { modelReferenceKey } from './ModelSelect'
 import ReasoningControl from './ReasoningControl'
 import WebSearchControl from './WebSearchControl'
-import styles from './ChatWorkspace.module.scss'
+import styles from './ChatWorkspace.module.css'
 
 const logger = createLogger('ChatWorkspace')
-/** Attachments one message may carry, matching the persisted and IPC bounds. */
 const MAX_ATTACHMENTS = 10
+const COMPOSER_MIN_HEIGHT = 48
+const COMPOSER_MAX_HEIGHT = 176
 
 interface ActiveRequest {
   messageId: string
   conversationId: string
 }
 
-/** Creates one locally identified chat message with a normalized initial status. */
 const createMessage = (
   role: ChatMessage['role'],
   content: string,
@@ -79,14 +72,11 @@ const createMessage = (
   status,
 })
 
-/** Converts one descriptor-like model object into its persistent provider-qualified reference. */
 const toModelReference = (model: ModelReference): ModelReference => ({
   providerId: model.providerId,
   modelId: model.modelId,
 })
 
-/** Renders and owns the complete chat interaction for the currently selected local topic. */
-/** Freezes the elapsed duration of a message that is no longer streaming. */
 const freezeDuration = (item: ChatMessage): ChatMessage => {
   if (item.durationMs !== undefined) return item
   const start = item.reasoningStartedAt ?? Date.parse(item.createdAt)
@@ -99,11 +89,10 @@ interface ChatWorkspaceProps {
 }
 
 const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): React.JSX.Element => {
-  const currentConversation = useAppSelector((state) => state.app.currentConversation)
-  const snapshot = useAppSelector((state) => state.app.providers)
-  const dispatch = useAppDispatch()
+  const currentConversation = useAppSelector((state) => state.currentConversation)
+  const snapshot = useAppSelector((state) => state.providers)
   const conversationActions = useConversationActions()
-  const { message, modal } = App.useApp()
+  const { showError, showSuccess, showWarning } = useToast()
   const { t } = useTranslation()
   const conversationRef = useRef<Conversation | null>(currentConversation)
   const activeRequests = useRef(new Map<string, ActiveRequest>())
@@ -116,13 +105,17 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
   const workspaceRef = useRef<HTMLElement>(null)
   const lastMessageCount = useRef(0)
   const userScrolledUpRef = useRef(false)
-  const inputRef = useRef<TextAreaRef>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const isComposingRef = useRef(false)
   const [draft, setDraft] = useState('')
   const [attachments, setAttachments] = useState<ChatAttachment[]>([])
   const [imageGeneration, setImageGeneration] = useState(false)
   const [alternateTargetId, setAlternateTargetId] = useState<string | null>(null)
   const [alternateModel, setAlternateModel] = useState<ModelReference | null>(null)
+  const [regenerateConfirm, setRegenerateConfirm] = useState<{
+    history: ChatMessage[]
+    model: ModelReference
+  } | null>(null)
   const currentConversationId = currentConversation?.id
 
   const inputHistory = useInputHistory({
@@ -135,18 +128,13 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
     ? 1
     : 0
 
-  /** Synchronizes one sidebar activity marker from the authoritative active-request map. */
-  const syncConversationGeneratingState = useCallback(
-    (conversationId: string): void => {
-      const generating = [...activeRequests.current.values()].some(
-        (request) => request.conversationId === conversationId,
-      )
-      dispatch(setConversationGenerating({ conversationId, generating }))
-    },
-    [dispatch],
-  )
+  const syncConversationGeneratingState = useCallback((conversationId: string): void => {
+    const generating = [...activeRequests.current.values()].some(
+      (request) => request.conversationId === conversationId,
+    )
+    appStore.setConversationGenerating(conversationId, generating)
+  }, [])
 
-  /** Reports whether any completion for the given conversation is still tracked. */
   const hasActiveRequest = useCallback(
     (conversationId: string): boolean =>
       [...activeRequests.current.values()].some(
@@ -155,7 +143,6 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
     [],
   )
 
-  /** Replaces the current topic through both a synchronous ref and Redux. */
   const updateConversation = useCallback(
     (transform: (conversation: Conversation) => Conversation): void => {
       const current = conversationRef.current
@@ -163,12 +150,11 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
       const next = { ...transform(current), updatedAt: new Date().toISOString() }
       conversationRef.current = next
       rememberInFlightConversation(next)
-      dispatch(setCurrentConversation(next))
+      appStore.setCurrentConversation(next)
     },
-    [dispatch],
+    [],
   )
 
-  /** Applies one immutable message transformation by identifier. */
   const updateMessage = useCallback(
     (id: string, transform: (message: ChatMessage) => ChatMessage): void => {
       updateConversation((conversation) => ({
@@ -179,7 +165,6 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
     [updateConversation],
   )
 
-  /** Applies every accumulated stream delta for the active topic in one bounded update. */
   const flushPendingDeltas = useCallback((): void => {
     deltaFlushTimerRef.current = null
     const pending = pendingDeltasRef.current
@@ -202,7 +187,6 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
     }))
   }, [updateConversation])
 
-  /** Queues one stream delta and schedules a single flush, coalescing IPC bursts. */
   const queueStreamDelta = useCallback(
     (messageId: string, delta: { content?: string; reasoning?: string }): void => {
       const current = pendingDeltasRef.current.get(messageId) ?? { content: '', reasoning: '' }
@@ -231,6 +215,13 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
       inputRef.current?.focus()
     })
   }, [currentConversationId])
+
+  useEffect(() => {
+    const textarea = inputRef.current
+    if (!textarea) return
+    textarea.style.height = 'auto'
+    textarea.style.height = `${Math.min(Math.max(textarea.scrollHeight, COMPOSER_MIN_HEIGHT), COMPOSER_MAX_HEIGHT)}px`
+  })
 
   const selectedModelKey = currentConversation?.selectedModel
     ? modelReferenceKey(currentConversation.selectedModel)
@@ -272,8 +263,8 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
     }
     const next = { ...currentConversation, selectedModel: nextSelection }
     conversationRef.current = next
-    dispatch(setCurrentConversation(next))
-  }, [currentConversation, dispatch, snapshot.lastUsedModel, snapshot.models])
+    appStore.setCurrentConversation(next)
+  }, [currentConversation, snapshot.lastUsedModel, snapshot.models])
 
   useEffect(() => {
     const el = timelineRef.current
@@ -296,7 +287,6 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
     if (!el || !currentConversation?.id) return
     userScrolledUpRef.current = false
     lastMessageCount.current = 0
-    /** Tracks whether manual scrolling has moved the user away from the latest message. */
     const onScroll = () => {
       const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 60
       userScrolledUpRef.current = !atBottom
@@ -338,13 +328,11 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
   }, [activeRequestCount])
 
   useEffect(() => {
-    /** Applies one stream event to a conversation object without touching the Redux topic. */
     const applyEventToConversation = (
       conversation: Conversation,
       event: ChatStreamEvent,
       messageId: string,
     ): Conversation => {
-      /** Applies one immutable transform to the stream's target assistant message. */
       const mapMessage = (transform: (message: ChatMessage) => ChatMessage): Conversation => ({
         ...conversation,
         messages: conversation.messages.map((item) =>
@@ -419,7 +407,6 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
       }
     }
 
-    /** Persists stream updates for a topic that is no longer the active one. */
     const applyToBackgroundConversation = (
       conversationId: string,
       event: ChatStreamEvent,
@@ -446,7 +433,7 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
         }
         rememberInFlightConversation(next)
         if (event.type === 'title') {
-          dispatch(replaceConversationSummary(toConversationSummary(next)))
+          appStore.replaceConversationSummary(toConversationSummary(next))
         }
         const timers = backgroundSaveTimersRef.current
         if (event.type === 'complete' || event.type === 'error') {
@@ -495,31 +482,28 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
       )
     }
 
-    /** Applies a stream delta only when its originating topic is still active. */
     const unsubscribe = window.app.onChatStream((event) => {
       if (event.type === 'status' && event.status === 'generating-title') {
-        if (event.conversationId) dispatch(setTitleGeneratingConversationId(event.conversationId))
+        if (event.conversationId) appStore.setTitleGeneratingConversationId(event.conversationId)
         return
       }
       if (event.type === 'status' && event.status === 'title-done') {
-        dispatch(setTitleGeneratingConversationId(null))
+        appStore.setTitleGeneratingConversationId(null)
         return
       }
       if (event.type === 'title') {
-        dispatch(setTitleGeneratingConversationId(null))
+        appStore.setTitleGeneratingConversationId(null)
         const conversationId = event.conversationId ?? currentConversation?.id
         if (conversationId) {
-          dispatch(
-            replaceConversationSummary({
-              ...toConversationSummary({
-                id: conversationId,
-                title: event.title,
-                isDefaultTitle: false,
-                updatedAt: new Date().toISOString(),
-              } as Conversation),
+          appStore.replaceConversationSummary({
+            ...toConversationSummary({
               id: conversationId,
-            }),
-          )
+              title: event.title,
+              isDefaultTitle: false,
+              updatedAt: new Date().toISOString(),
+            } as Conversation),
+            id: conversationId,
+          })
           if (conversationRef.current?.id === conversationId) {
             updateConversation((conversation) => ({
               ...conversation,
@@ -632,7 +616,6 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
     }
   }, [
     currentConversation?.id,
-    dispatch,
     flushPendingDeltas,
     hasActiveRequest,
     queueStreamDelta,
@@ -688,30 +671,27 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
     else timelineGroups.push([item])
   }
 
-  /** Persists the topic selection and remembers it for every subsequently created chat. */
   const selectModel = async (model: ModelReference | null): Promise<void> => {
     updateConversation((conversation) => ({ ...conversation, selectedModel: model }))
     setImageGeneration(false)
     if (!model) return
     try {
-      dispatch(setProviders(await window.app.setLastUsedModel(model)))
+      appStore.setProviders(await window.app.setLastUsedModel(model))
     } catch (error) {
       logger.error('Last-used chat model could not be saved.', error)
-      void message.error(t('errors.generic'))
+      showError(t('errors.generic'))
     }
   }
 
-  /** Toggles a favorite and refreshes every picker from the returned snapshot. */
   const toggleFavorite = async (model: ModelReference, favorite: boolean): Promise<void> => {
     try {
-      dispatch(setProviders(await window.app.setFavoriteModel(model, favorite)))
+      appStore.setProviders(await window.app.setFavoriteModel(model, favorite))
     } catch (error) {
       logger.error('Favorite model could not be changed.', error)
-      void message.error(t('errors.generic'))
+      showError(t('errors.generic'))
     }
   }
 
-  /** Updates web-search state while retaining the last selected engine when switched off. */
   const selectWebSearch = (value: WebSearchMode): void => {
     updateConversation((conversation) => ({
       ...conversation,
@@ -720,12 +700,10 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
     }))
   }
 
-  /** Updates whether zero-result searches fall back to the remaining engines. */
   const selectWebSearchFallback = (value: boolean): void => {
     updateConversation((conversation) => ({ ...conversation, useWebSearchFallback: value }))
   }
 
-  /** Opens the native picker and appends validated attachment copies to the draft. */
   const selectAttachments = async (): Promise<void> => {
     const conversation = conversationRef.current
     if (!conversation) return
@@ -735,32 +713,26 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
       setAttachments((items) => [...items, ...selected].slice(0, MAX_ATTACHMENTS))
     } catch (error) {
       logger.error('Attachments could not be prepared.', error)
-      void message.error(t('chat.attachmentFailed'))
+      showError(t('chat.attachmentFailed'))
     }
   }
 
-  /**
-   * Moves an oversized paste into a text attachment. Keeping it out of the
-   * composer value is what stops the auto-sizing textarea from re-measuring a
-   * huge string on every keystroke and stops the message body from being handed
-   * to the Markdown renderer as one enormous inline block.
-   */
   const attachPastedText = async (text: string): Promise<void> => {
     const conversation = conversationRef.current
     if (!conversation) return
     if (attachments.length >= MAX_ATTACHMENTS) {
-      void message.warning(t('chat.attachmentLimitReached', { count: MAX_ATTACHMENTS }))
+      showWarning(t('chat.attachmentLimitReached', { count: MAX_ATTACHMENTS }))
       return
     }
     const clamped = clampText(text, MAX_PASTED_TEXT_CHARACTERS)
     try {
       const attachment = await window.app.createTextAttachment(conversation.id, clamped)
       setAttachments((items) => [...items, attachment].slice(0, MAX_ATTACHMENTS))
-      void message.success(
+      showSuccess(
         t('chat.pastedTextAttached', { characters: formatCharacterCount(clamped.length) }),
       )
       if (clamped.length < text.length) {
-        void message.warning(
+        showWarning(
           t('chat.pastedTextTruncated', {
             characters: formatCharacterCount(MAX_PASTED_TEXT_CHARACTERS),
           }),
@@ -768,11 +740,10 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
       }
     } catch (error) {
       logger.error('Pasted text could not be attached.', error)
-      void message.error(t('chat.attachmentFailed'))
+      showError(t('chat.attachmentFailed'))
     }
   }
 
-  /** Starts one independent model completion for an existing message history. */
   const startCompletion = async (
     history: ChatMessage[],
     model: ModelReference,
@@ -800,7 +771,7 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
       messageId: assistant.id,
       conversationId: conversation.id,
     })
-    dispatch(setConversationGenerating({ conversationId: conversation.id, generating: true }))
+    appStore.setConversationGenerating(conversation.id, true)
     const request: ChatRequest = {
       requestId,
       conversationId: conversation.id,
@@ -826,7 +797,6 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
     })
   }
 
-  /** Adds the draft as a user message and starts the selected model. */
   const sendDraft = async (): Promise<void> => {
     const conversation = conversationRef.current
     const content = draft.trim()
@@ -834,7 +804,7 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
     const model =
       imageGeneration && imageDescriptor ? toModelReference(imageDescriptor) : selectedModel
     if (!model) {
-      void message.warning(t('chat.selectModelFirst'))
+      showWarning(t('chat.selectModelFirst'))
       return
     }
     const user = {
@@ -851,7 +821,6 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
     await startCompletion(history, model, imageGeneration)
   }
 
-  /** Stops every active completion and retains partial response text. */
   const stopAll = useCallback(async (): Promise<void> => {
     const entries = [...activeRequests.current.entries()]
     activeRequests.current.clear()
@@ -872,7 +841,6 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
     const workspace = workspaceRef.current
     if (!workspace || activeRequestCount === 0) return
 
-    /** Stops the active completion when Escape is pressed anywhere in the chat workspace. */
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return
       event.preventDefault()
@@ -883,25 +851,18 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
     return () => workspace.removeEventListener('keydown', onKeyDown)
   }, [activeRequestCount, stopAll])
 
-  /** Confirms and restarts one assistant response with its original model. */
   const regenerate = (messageId: string): void => {
     const conversation = conversationRef.current
     if (!conversation) return
     const index = conversation.messages.findIndex((item) => item.id === messageId)
     const target = conversation.messages[index]
     if (index < 0 || !target?.model) return
-    const targetModel = target.model
-    modal.confirm({
-      title: t('chat.regenerateTitle'),
-      content: t('chat.regenerateDescription'),
-      okText: t('chat.regenerate'),
-      cancelText: t('common.cancel'),
-      /** Restarts completion with the chosen replacement model after confirmation. */
-      onOk: () => startCompletion(conversation.messages.slice(0, index), targetModel, false),
+    setRegenerateConfirm({
+      history: conversation.messages.slice(0, index),
+      model: target.model,
     })
   }
 
-  /** Moves a user message back into the editor and removes later dependent responses. */
   const editMessage = (messageId: string): void => {
     const conversation = conversationRef.current
     if (!conversation) return
@@ -913,7 +874,6 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
     updateConversation((value) => ({ ...value, messages: value.messages.slice(0, index) }))
   }
 
-  /** Creates a new local branch containing messages through the selected point. */
   const createBranch = async (messageId: string): Promise<void> => {
     const conversation = conversationRef.current
     if (!conversation) return
@@ -932,21 +892,19 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
         useWebSearchFallback: conversation.useWebSearchFallback,
         reasoningEffort: conversation.reasoningEffort,
       })
-      dispatch(addConversationSummary(toConversationSummary(branch)))
-      dispatch(setCurrentConversation(branch))
+      appStore.addConversationSummary(toConversationSummary(branch))
+      appStore.setCurrentConversation(branch)
     } catch (error) {
       logger.error('Chat branch could not be created.', error)
-      void message.error(t('errors.generic'))
+      showError(t('errors.generic'))
     }
   }
 
-  /** Opens a single-model picker for an alternate response to one assistant turn. */
   const openAlternateModel = (messageId: string): void => {
     setAlternateTargetId(messageId)
     setAlternateModel(selectedModelRef.current)
   }
 
-  /** Starts one alternate response with the model selected in the dialog. */
   const applyAlternateModel = (): void => {
     const conversation = conversationRef.current
     if (!conversation || !alternateTargetId || !alternateModel) return
@@ -962,7 +920,6 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
     setAlternateModel(null)
   }
 
-  /** Renders one regular message with actions bound to the active topic. */
   const renderMessage = (item: ChatMessage): React.JSX.Element => (
     <MessageBubble
       key={item.id}
@@ -1006,7 +963,8 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
           <span className={styles.topbarSpacer} />
           <Tooltip title={expanded ? t('chat.collapseDialog') : t('chat.expandDialog')}>
             <Button
-              type="text"
+              variant="ghost"
+              aria-label={expanded ? t('chat.collapseDialog') : t('chat.expandDialog')}
               icon={expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
               onClick={onToggleExpanded}
             />
@@ -1058,6 +1016,7 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
                 ) : null}
                 <button
                   type="button"
+                  aria-label={t('common.delete')}
                   onClick={() =>
                     setAttachments((items) => items.filter((item) => item.id !== attachment.id))
                   }
@@ -1068,11 +1027,11 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
             ))}
           </div>
         )}
-        <Input.TextArea
+        <textarea
           ref={inputRef}
-          className={styles.input ?? ''}
+          className={styles.input}
           value={draft}
-          autoSize={{ minRows: 2, maxRows: 8 }}
+          rows={2}
           placeholder={t('chat.placeholder')}
           onChange={(event) => setDraft(event.target.value)}
           onPaste={(event) => {
@@ -1098,7 +1057,7 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
             }
 
             if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-            const textArea = inputRef.current?.resizableTextArea?.textArea
+            const textArea = inputRef.current
             const isAllSelected =
               !!textArea &&
               textArea.selectionStart === 0 &&
@@ -1118,7 +1077,7 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
             event.preventDefault()
             if (inputHistory.navigateHistory(event.key === 'ArrowUp' ? 'up' : 'down', draft)) {
               requestAnimationFrame(() => {
-                const area = inputRef.current?.resizableTextArea?.textArea
+                const area = inputRef.current
                 if (area) {
                   const position = area.value.length
                   area.setSelectionRange(position, position)
@@ -1130,14 +1089,16 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
         <div className={styles.tools}>
           <Tooltip title={t('conversations.newConversation')}>
             <Button
-              type="text"
+              variant="ghost"
+              aria-label={t('conversations.newConversation')}
               icon={<MessageSquarePlus size={17} />}
               onClick={() => void conversationActions.createConversation()}
             />
           </Tooltip>
           <Tooltip title={t('chat.attachment')}>
             <Button
-              type="text"
+              variant="ghost"
+              aria-label={t('chat.attachment')}
               icon={<Paperclip size={17} />}
               onClick={() => void selectAttachments()}
             />
@@ -1160,8 +1121,10 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
           {imageDescriptor && (
             <Tooltip title={t('chat.imageGeneration')}>
               <Button
-                type="text"
-                className={imageGeneration ? (styles.activeTool ?? '') : ''}
+                variant="ghost"
+                active={imageGeneration}
+                aria-label={t('chat.imageGeneration')}
+                aria-pressed={imageGeneration}
                 icon={<Image size={17} />}
                 onClick={() => setImageGeneration((value) => !value)}
               />
@@ -1169,7 +1132,8 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
           )}
           <Tooltip title={t('chat.clearTopic')}>
             <Button
-              type="text"
+              variant="ghost"
+              aria-label={t('chat.clearTopic')}
               icon={<Eraser size={17} />}
               onClick={() =>
                 updateConversation((conversation) => ({ ...conversation, messages: [] }))
@@ -1180,9 +1144,8 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
           {activeRequestCount > 0 ? (
             <Tooltip title={t('chat.stop')}>
               <Button
-                type="text"
-                danger
-                className={styles.sendButton ?? ''}
+                variant="ghost"
+                className={`${styles.sendButton} ${styles.stopButton}`}
                 aria-label={t('chat.stop')}
                 icon={<Square size={17} fill="currentColor" />}
                 onClick={() => void stopAll()}
@@ -1191,8 +1154,8 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
           ) : (
             <Tooltip title={t('chat.send')}>
               <Button
-                type="text"
-                className={styles.sendButton ?? ''}
+                variant="ghost"
+                className={styles.sendButton}
                 aria-label={t('chat.send')}
                 icon={<Send size={21} />}
                 disabled={!draft.trim() && attachments.length === 0}
@@ -1205,15 +1168,29 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
       <Modal
         title={t('chat.anotherModel')}
         open={alternateTargetId !== null}
-        okText={t('common.apply')}
-        cancelText={t('common.cancel')}
-        okButtonProps={{ disabled: alternateModel === null }}
-        onOk={applyAlternateModel}
-        onCancel={() => {
+        onClose={() => {
           setAlternateTargetId(null)
           setAlternateModel(null)
         }}
-        destroyOnHidden
+        footer={
+          <>
+            <Button
+              onClick={() => {
+                setAlternateTargetId(null)
+                setAlternateModel(null)
+              }}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={alternateModel === null}
+              onClick={applyAlternateModel}
+            >
+              {t('common.apply')}
+            </Button>
+          </>
+        }
       >
         <ModelSelect
           className={styles.modalModelSelect ?? ''}
@@ -1224,6 +1201,19 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
           onFavorite={(model, favorite) => void toggleFavorite(model, favorite)}
         />
       </Modal>
+      <ConfirmModal
+        open={regenerateConfirm !== null}
+        title={t('chat.regenerateTitle')}
+        description={t('chat.regenerateDescription')}
+        confirmLabel={t('chat.regenerate')}
+        cancelLabel={t('common.cancel')}
+        onCancel={() => setRegenerateConfirm(null)}
+        onConfirm={() => {
+          const target = regenerateConfirm
+          setRegenerateConfirm(null)
+          if (target) void startCompletion(target.history, target.model, false)
+        }}
+      />
     </section>
   )
 }

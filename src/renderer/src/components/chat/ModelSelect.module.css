@@ -1,0 +1,141 @@
+.trigger {
+  min-width: 0;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+
+  &:hover {
+    border-color: var(--color-border);
+    background: var(--color-surface);
+  }
+}
+
+.triggerText {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  overflow: hidden;
+  color: var(--color-text-1);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  small {
+    color: var(--color-text-3);
+    font-size: 10px;
+    font-weight: 450;
+  }
+}
+
+.modelAvatar {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--color-primary);
+  background: var(--color-primary-mute);
+}
+
+.catalog {
+  max-height: min(480px, 55dvh);
+  overflow-y: auto;
+}
+
+.group + .group {
+  margin-top: 8px;
+}
+
+.groupLabel {
+  padding: 4px 7px;
+  color: var(--color-text-3);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+
+  &:hover,
+  &.selected {
+    border-color: var(--color-border);
+    background: var(--color-surface);
+  }
+}
+
+.optionMain {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.optionText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  strong,
+  small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  strong {
+    color: var(--color-text-1);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  small {
+    color: var(--color-text-3);
+    font-size: 10px;
+  }
+}
+
+.optionRight {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 6px;
+}
+
+.capabilityIcons {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--color-text-3);
+}
+
+.favorite {
+  color: var(--color-warning);
+}
+
+.noModels {
+  padding: 24px 8px;
+  color: var(--color-text-3);
+  font-size: 11px;
+  text-align: center;
+}

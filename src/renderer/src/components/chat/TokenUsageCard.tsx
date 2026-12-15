@@ -1,16 +1,13 @@
-/** Renders message token usage with timing inline next to the token counts. */
-
 import { ArrowDown, ArrowUp, Clock } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import type { ChatMessage, TokenUsage } from '@shared/index'
-import styles from './MessageBubble.module.scss'
+import { useTranslation } from '@renderer/hooks/useTranslation'
+import styles from './MessageBubble.module.css'
 
 interface TokenUsageCardProps {
   usage: TokenUsage
   message: ChatMessage
 }
 
-/** Formats an elapsed-milliseconds duration into a short human label. */
 const formatDuration = (milliseconds: number): string => {
   const seconds = Math.max(0, milliseconds) / 1_000
   if (seconds < 60) return `${seconds.toFixed(1)}s`
@@ -19,7 +16,6 @@ const formatDuration = (milliseconds: number): string => {
   return `${minutes}m ${rest}s`
 }
 
-/** Inline token breakdown with duration, no hover popup. */
 const TokenUsageCard = ({ usage, message }: TokenUsageCardProps): React.JSX.Element => {
   const { t } = useTranslation()
 

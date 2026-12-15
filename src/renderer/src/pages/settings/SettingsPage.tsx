@@ -1,83 +1,161 @@
-/**
- * Renders the reusable settings shell and delegates each category to an isolated section.
- */
-
 import {
-  Activity,
+  AppWindow,
   Info,
-  Inbox,
   Layers,
-  Monitor,
-  RefreshCw,
-  ScrollText,
+  PanelLeftClose,
+  PanelLeftOpen,
   Server,
   Settings2,
+  ShieldCheck,
+  SlidersHorizontal,
 } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
-import { useAppDispatch, useAppSelector } from '@renderer/store'
-import { setSettingsSection, type SettingsSection } from '@renderer/store/appSlice'
+import { useTranslation } from '@renderer/hooks/useTranslation'
+import { appStore } from '@renderer/state/AppStore'
+import type { SettingsSection } from '@renderer/state/AppStore'
+import { useAppSelector } from '@renderer/state/useAppStore'
+import { Tooltip } from '@renderer/ui/Feedback'
 import AboutSettingsSection from './sections/AboutSettingsSection'
 import GeneralSettingsSection from './sections/GeneralSettingsSection'
-import DisplaySettingsSection from './sections/DisplaySettingsSection'
-import LoggingSettingsSection from './sections/LoggingSettingsSection'
-import TraySettingsSection from './sections/TraySettingsSection'
-import UpdatesSettingsSection from './sections/UpdatesSettingsSection'
-import TelemetrySettingsSection from './sections/TelemetrySettingsSection'
 import ProviderSettingsSection from './sections/ProviderSettingsSection'
 import QuickModelSettingsSection from './sections/QuickModelSettingsSection'
-import styles from './SettingsPage.module.scss'
+import SystemSettingsSection from './sections/SystemSettingsSection'
+import TelemetrySettingsSection from './sections/TelemetrySettingsSection'
+import WindowSettingsSection from './sections/WindowSettingsSection'
+import styles from './SettingsPage.module.css'
 
-/** Renders category navigation and the selected settings section. */
+interface NavItem {
+  key: SettingsSection
+  label: string
+  icon: React.JSX.Element
+  badge?: string
+  dot?: boolean
+}
+
 const SettingsPage = (): React.JSX.Element => {
-  const dispatch = useAppDispatch()
-  const section = useAppSelector((state) => state.app.settingsSection)
+  const section = useAppSelector((state) => state.settingsSection)
+  const sidebarCollapsed = useAppSelector((state) => state.settingsSidebarCollapsed)
+  const providerCount = useAppSelector((state) => state.providers.providers.length)
+  const update = useAppSelector((state) => state.update)
+  const version = useAppSelector((state) => state.version)
   const { t } = useTranslation()
-  const menu: Array<{
-    key: SettingsSection
-    label: string
-    icon: React.JSX.Element
-  }> = [
-    { key: 'general', label: t('settings.general'), icon: <Settings2 size={17} /> },
-    { key: 'display', label: t('settings.display'), icon: <Monitor size={17} /> },
-    { key: 'tray', label: t('settings.tray'), icon: <Inbox size={17} /> },
-    { key: 'providers', label: t('providers.title'), icon: <Server size={17} /> },
-    { key: 'quickModel', label: t('models.title'), icon: <Layers size={17} /> },
-    { key: 'updates', label: t('settings.updates'), icon: <RefreshCw size={17} /> },
-    { key: 'telemetry', label: t('settings.telemetry'), icon: <Activity size={17} /> },
-    { key: 'logging', label: t('settings.logging'), icon: <ScrollText size={17} /> },
-    { key: 'about', label: t('settings.about'), icon: <Info size={17} /> },
+
+  const hasUpdateBadge = update.state === 'available' || update.state === 'downloaded'
+
+  const primaryItems: NavItem[] = [
+    { key: 'general', label: t('settings.general'), icon: <Settings2 size={16} /> },
+    {
+      key: 'providers',
+      label: t('providers.title'),
+      icon: <Server size={16} />,
+      badge: String(providerCount),
+    },
+    { key: 'quickModel', label: t('models.quickModel'), icon: <Layers size={16} /> },
   ]
 
-  /** Resolves the active category component without keeping inactive forms mounted. */
+  const secondaryItems: NavItem[] = [
+    { key: 'window', label: t('settings.window'), icon: <AppWindow size={16} /> },
+    {
+      key: 'system',
+      label: t('settings.system'),
+      icon: <SlidersHorizontal size={16} />,
+      dot: hasUpdateBadge,
+    },
+    { key: 'telemetry', label: t('settings.privacy'), icon: <ShieldCheck size={16} /> },
+    { key: 'about', label: t('settings.about'), icon: <Info size={16} /> },
+  ]
+
   const renderSection = (): React.JSX.Element => {
-    if (section === 'display') return <DisplaySettingsSection />
-    if (section === 'tray') return <TraySettingsSection />
     if (section === 'providers') return <ProviderSettingsSection />
     if (section === 'quickModel') return <QuickModelSettingsSection />
-    if (section === 'updates') return <UpdatesSettingsSection />
+    if (section === 'window') return <WindowSettingsSection />
+    if (section === 'system') return <SystemSettingsSection />
     if (section === 'telemetry') return <TelemetrySettingsSection />
-    if (section === 'logging') return <LoggingSettingsSection />
     if (section === 'about') return <AboutSettingsSection />
     return <GeneralSettingsSection />
   }
 
+  const renderNavItem = (item: NavItem): React.JSX.Element => {
+    const active = section === item.key
+    const button = (
+      <button
+        type="button"
+        key={item.key}
+        aria-current={active ? 'page' : undefined}
+        aria-label={item.label}
+        className={`${styles.navItem} ${active ? styles.navItemActive : ''} ${
+          sidebarCollapsed ? styles.navItemCollapsed : ''
+        }`}
+        onClick={() => appStore.setSettingsSection(item.key)}
+      >
+        <span className={styles.navIcon}>{item.icon}</span>
+        {!sidebarCollapsed && <span className={styles.navLabel}>{item.label}</span>}
+        {!sidebarCollapsed && item.badge !== undefined && (
+          <span className={styles.navBadge}>{item.badge}</span>
+        )}
+        {item.dot && (
+          <span
+            className={`${styles.navDot} ${sidebarCollapsed ? styles.navDotCompact : ''}`}
+            aria-hidden="true"
+          />
+        )}
+      </button>
+    )
+
+    if (sidebarCollapsed) {
+      return (
+        <Tooltip key={item.key} placement="right" title={item.label}>
+          {button}
+        </Tooltip>
+      )
+    }
+    return button
+  }
+
   return (
     <main className={styles.shell}>
-      <aside className={styles.menu}>
-        <div className={styles.menuTitle}>{t('settings.title')}</div>
-        {menu.map((item) => (
-          <button
-            type="button"
-            className={`${styles.menuItem} ${section === item.key ? styles.active : ''}`}
-            key={item.key}
-            onClick={() => dispatch(setSettingsSection(item.key))}
+      <aside
+        className={`${styles.sidebar} ${sidebarCollapsed ? styles.sidebarCollapsed : ''}`}
+        aria-label={t('settings.title')}
+      >
+        <nav className={styles.navGroups}>
+          <div className={styles.navGroup}>{primaryItems.map(renderNavItem)}</div>
+          <hr className={styles.navDivider} />
+          <div className={styles.navGroup}>{secondaryItems.map(renderNavItem)}</div>
+        </nav>
+        <div
+          className={`${styles.sidebarFooterRow} ${
+            sidebarCollapsed ? styles.sidebarFooterCollapsed : ''
+          }`}
+        >
+          {!sidebarCollapsed && (
+            <button
+              type="button"
+              className={styles.sidebarFooter}
+              onClick={() => appStore.setSettingsSection('about')}
+            >
+              <span>{t('app.name')}</span>
+              <span className={styles.sidebarVersion}>v{version}</span>
+            </button>
+          )}
+          <Tooltip
+            placement={sidebarCollapsed ? 'right' : 'top'}
+            title={t(sidebarCollapsed ? 'sidebar.showSidebar' : 'sidebar.hideSidebar')}
           >
-            {item.icon}
-            {item.label}
-          </button>
-        ))}
+            <button
+              type="button"
+              className={styles.sidebarCollapseButton}
+              aria-label={t(sidebarCollapsed ? 'sidebar.showSidebar' : 'sidebar.hideSidebar')}
+              aria-expanded={!sidebarCollapsed}
+              onClick={() => appStore.setSettingsSidebarCollapsed(!sidebarCollapsed)}
+            >
+              {sidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+            </button>
+          </Tooltip>
+        </div>
       </aside>
-      {renderSection()}
+      <div className={styles.viewport}>
+        <div className={styles.content}>{renderSection()}</div>
+      </div>
     </main>
   )
 }

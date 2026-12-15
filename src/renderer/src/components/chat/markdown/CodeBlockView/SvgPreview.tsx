@@ -1,8 +1,6 @@
-/** Live preview for raw SVG diagram blocks. */
-
 import { memo, useCallback } from 'react'
 import ImagePreviewLayout from './ImagePreviewLayout'
-import styles from '../../MessageBubble.module.scss'
+import styles from '../../MessageBubble.module.css'
 import type { BasicPreviewHandles, BasicPreviewProps } from './types'
 import { renderSvgInShadowHost } from './renderSvgInShadowHost'
 import { useDebouncedRender } from './useDebouncedRender'
@@ -11,7 +9,6 @@ export interface SvgPreviewProps extends BasicPreviewProps {
   ref?: React.RefObject<BasicPreviewHandles | null> | undefined
 }
 
-/** Renders SVG source into the shadow DOM with debounced updates. */
 const SvgPreview = ({ children, ref }: SvgPreviewProps) => {
   const renderSvg = useCallback(async (content: string, container: HTMLDivElement) => {
     renderSvgInShadowHost(content, container)

@@ -1,93 +1,128 @@
-/**
- * Manages saved conversations in the collapsible workspace sidebar.
- */
-
-import { useEffect, useState } from 'react'
-import { Button, Dropdown, Empty, Input, Modal, type MenuProps } from 'antd'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
-import type { ConversationSummary } from '@shared/index'
-import { useTheme } from '@renderer/context/ThemeProvider'
+import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { SIDEBAR_WIDTH_LIMITS, type ConversationSummary } from '@shared/index'
 import { useConversationActions } from '@renderer/hooks/useConversationActions'
-import { useAppDispatch, useAppSelector } from '@renderer/store'
-import { setConversationsSidebarWidth } from '@renderer/store/appSlice'
-import styles from './ConversationsSidebar.module.scss'
+import { useTranslation } from '@renderer/hooks/useTranslation'
+import { appStore } from '@renderer/state/AppStore'
+import { useAppSelector } from '@renderer/state/useAppStore'
+import { Button } from '@renderer/ui/Button'
+import { FloatingMenu, type MenuItem } from '@renderer/ui/DropdownMenu'
+import { Tooltip } from '@renderer/ui/Feedback'
+import { TextField } from '@renderer/ui/Fields'
+import { Modal } from '@renderer/ui/Modal'
+import styles from './ConversationsSidebar.module.css'
 
-const MIN_SIDEBAR_WIDTH = 100
+const PAGE_SIZE = 50
 
-/** Renders new, open, rename, delete, and collapse actions for locally persisted conversations. */
 const ConversationsSidebar = (): React.JSX.Element => {
-  const conversations = useAppSelector((state) => state.app.conversations)
-  const currentConversation = useAppSelector((state) => state.app.currentConversation)
-  const sidebarOpen = useAppSelector((state) => state.app.conversationsSidebarOpen)
-  const sidebarWidth = useAppSelector((state) => state.app.conversationsSidebarWidth)
-  const generatingConversationIds = useAppSelector((state) => state.app.generatingConversationIds)
+  const conversations = useAppSelector((state) => state.conversations)
+  const currentConversation = useAppSelector((state) => state.currentConversation)
+  const page = useAppSelector((state) => state.page)
+  const sidebarOpen = useAppSelector((state) => state.conversationsSidebarOpen)
+  const sidebarWidth = useAppSelector((state) => state.conversationsSidebarWidth)
+  const generatingConversationIds = useAppSelector((state) => state.generatingConversationIds)
   const titleGeneratingConversationId = useAppSelector(
-    (state) => state.app.titleGeneratingConversationId,
+    (state) => state.titleGeneratingConversationId,
   )
-  const dispatch = useAppDispatch()
   const actions = useConversationActions()
   const { t } = useTranslation()
-  const { theme } = useTheme()
-  const light = theme === 'light'
   const [renameTarget, setRenameTarget] = useState<ConversationSummary | null>(null)
   const [renameValue, setRenameValue] = useState('')
   const [renaming, setRenaming] = useState(false)
   const [deletingAll, setDeletingAll] = useState(false)
-  const [resizing, setResizing] = useState(false)
+  const [currentPage, setCurrentPage] = useState(1)
+  const [dragWidth, setDragWidth] = useState<number | null>(null)
+  const [menu, setMenu] = useState<{
+    anchor: { x: number; y: number }
+    items: MenuItem[]
+  } | null>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const lastConversationIdRef = useRef<string | null>(null)
+  const lastScrollKeyRef = useRef('')
+  const resizeCleanupRef = useRef<(() => void) | null>(null)
 
-  /** Fits the restored sidebar into the window on mount and keeps it fitting after resizes. */
+  const pageCount = Math.max(1, Math.ceil(conversations.length / PAGE_SIZE))
+  const safePage = Math.min(currentPage, pageCount)
+  const pageStart = (safePage - 1) * PAGE_SIZE
+  const visibleConversations = useMemo(
+    () => conversations.slice(pageStart, pageStart + PAGE_SIZE),
+    [conversations, pageStart],
+  )
+
   useEffect(() => {
-    /** Clamps the sidebar width to the space available in the current window. */
+    setCurrentPage((value) => Math.min(value, pageCount))
+  }, [pageCount])
+
+  useEffect(() => {
+    const currentId = currentConversation?.id ?? null
+    if (currentId === lastConversationIdRef.current) return
+    lastConversationIdRef.current = currentId
+    if (!currentId) return
+    const index = conversations.findIndex((item) => item.id === currentId)
+    if (index >= 0) setCurrentPage(Math.floor(index / PAGE_SIZE) + 1)
+  }, [currentConversation, conversations])
+
+  useEffect(() => {
+    const scrollKey = `${currentConversation?.id ?? ''}:${safePage}`
+    if (scrollKey === lastScrollKeyRef.current) return
+    lastScrollKeyRef.current = scrollKey
+    if (!currentConversation) return
+    listRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' })
+  })
+
+  useEffect(() => {
     const fitWidth = (): void => {
-      const maxFit = Math.max(MIN_SIDEBAR_WIDTH, window.innerWidth - 160)
-      const clamped = Math.min(Math.max(sidebarWidth, MIN_SIDEBAR_WIDTH), maxFit)
-      if (clamped !== sidebarWidth) dispatch(setConversationsSidebarWidth(clamped))
+      const maxFit = Math.max(SIDEBAR_WIDTH_LIMITS.min, window.innerWidth - 260)
+      const clamped = Math.min(Math.max(sidebarWidth, SIDEBAR_WIDTH_LIMITS.min), maxFit)
+      if (clamped !== sidebarWidth) appStore.setConversationsSidebarWidth(clamped)
     }
     fitWidth()
     window.addEventListener('resize', fitWidth)
     return () => window.removeEventListener('resize', fitWidth)
-  }, [sidebarWidth, dispatch])
+  }, [sidebarWidth])
 
-  /** Tracks pointer movement to resize the sidebar until the pointer is released. */
-  const beginResize = (event: React.PointerEvent<HTMLDivElement>): void => {
-    if (event.button !== 0) return
-    event.preventDefault()
-    setResizing(true)
-    const startX = event.clientX
-    const startWidth = sidebarWidth
-    document.body.classList.add('conversations-sidebar-resizing')
-    /** Applies the pointer delta to the current sidebar width. */
-    const onMove = (moveEvent: PointerEvent): void => {
-      const next = startWidth + moveEvent.clientX - startX
-      dispatch(setConversationsSidebarWidth(Math.max(next, MIN_SIDEBAR_WIDTH)))
+  useEffect(() => () => resizeCleanupRef.current?.(), [])
+
+  useEffect(() => {
+    if (!sidebarOpen || page !== 'home') return
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+      if (conversations.length === 0) return
+      const target = event.target
+      if (
+        target instanceof HTMLElement &&
+        target.closest('input, textarea, [contenteditable="true"], [role="dialog"], [role="menu"]')
+      ) {
+        return
+      }
+      event.preventDefault()
+      const currentIndex = currentConversation
+        ? conversations.findIndex((item) => item.id === currentConversation.id)
+        : -1
+      const nextIndex =
+        event.key === 'ArrowDown'
+          ? (currentIndex + 1) % conversations.length
+          : (currentIndex - 1 + conversations.length) % conversations.length
+      const item = conversations[nextIndex]
+      if (item) void actions.openConversation(item.id)
     }
-    /** Finishes resizing and removes the temporary global pointer listeners. */
-    const onUp = (): void => {
-      document.body.classList.remove('conversations-sidebar-resizing')
-      setResizing(false)
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
-    }
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
-  }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [actions, conversations, currentConversation, page, sidebarOpen])
+
   const onlyEmptyConversation =
     conversations.length === 1 &&
     conversations[0]?.id === currentConversation?.id &&
     currentConversation?.messages.length === 0
 
-  /** Resolves a generated title from the active interface locale while preserving custom names. */
   const displayTitle = (item: ConversationSummary): string =>
     item.isDefaultTitle ? t('conversations.newConversation') : item.title
 
-  /** Opens the rename dialog with the selected conversation's current title. */
   const beginRename = (item: ConversationSummary): void => {
     setRenameTarget(item)
     setRenameValue(displayTitle(item))
   }
 
-  /** Persists the edited title and closes the dialog after a successful update. */
   const commitRename = async (): Promise<void> => {
     if (!renameTarget || !renameValue.trim()) return
     setRenaming(true)
@@ -96,7 +131,6 @@ const ConversationsSidebar = (): React.JSX.Element => {
     if (renamed) setRenameTarget(null)
   }
 
-  /** Deletes every conversation in one atomic step and keeps an empty chat selected. */
   const deleteAllConversations = async (): Promise<void> => {
     if (deletingAll) return
     setDeletingAll(true)
@@ -107,73 +141,138 @@ const ConversationsSidebar = (): React.JSX.Element => {
     }
   }
 
-  /** Builds the right-click context menu for a single conversation row. */
-  const conversationMenu = (item: ConversationSummary): MenuProps => ({
-    items: [
-      { key: 'rename', icon: <Pencil size={14} />, label: t('common.rename') },
-      { type: 'divider' },
-      {
-        key: 'delete',
-        danger: true,
-        disabled: onlyEmptyConversation,
-        icon: <Trash2 size={14} />,
-        label: t('common.delete'),
-      },
-    ],
-    /** Dispatches the selected conversation context-menu action. */
-    onClick: ({ key, domEvent }) => {
-      domEvent.stopPropagation()
-      if (key === 'rename') beginRename(item)
-      if (key === 'delete') void actions.deleteConversation(item.id)
-    },
-  })
+  const openConversationMenu = (event: React.MouseEvent, item: ConversationSummary): void => {
+    event.preventDefault()
+    setMenu({
+      anchor: { x: event.clientX, y: event.clientY },
+      items: [
+        {
+          key: 'rename',
+          icon: <Pencil size={14} />,
+          label: t('common.rename'),
+          onSelect: () => beginRename(item),
+        },
+        {
+          key: 'delete',
+          icon: <Trash2 size={14} />,
+          label: t('common.delete'),
+          danger: true,
+          dividerBefore: true,
+          disabled: onlyEmptyConversation,
+          onSelect: () => void actions.deleteConversation(item.id),
+        },
+      ],
+    })
+  }
+
+  const displayWidth = dragWidth ?? sidebarWidth
+
+  const clampWidth = (raw: number): number => {
+    const viewportMax = Math.max(SIDEBAR_WIDTH_LIMITS.min, window.innerWidth - 260)
+    const upper = Math.min(SIDEBAR_WIDTH_LIMITS.max, viewportMax)
+    return Math.min(upper, Math.max(SIDEBAR_WIDTH_LIMITS.min, Math.round(raw)))
+  }
+
+  const beginResize = (event: React.PointerEvent<HTMLButtonElement>): void => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const startX = event.clientX
+    const startWidth = displayWidth
+    let latestWidth = startWidth
+    setDragWidth(startWidth)
+    document.body.style.cursor = 'col-resize'
+    document.body.style.userSelect = 'none'
+
+    const move = (pointerEvent: PointerEvent): void => {
+      latestWidth = clampWidth(startWidth + (pointerEvent.clientX - startX))
+      setDragWidth(latestWidth)
+    }
+
+    const cleanup = (): void => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+      window.removeEventListener('pointercancel', stop)
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+      resizeCleanupRef.current = null
+    }
+
+    const stop = (): void => {
+      cleanup()
+      setDragWidth(null)
+      appStore.setConversationsSidebarWidth(latestWidth)
+    }
+
+    resizeCleanupRef.current = cleanup
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+    window.addEventListener('pointercancel', stop)
+  }
+
+  const goToPage = (nextPage: number): void => {
+    setCurrentPage(nextPage)
+    listRef.current?.scrollTo({ top: 0 })
+  }
 
   return (
     <>
       <aside
-        className={`${styles.container} ${sidebarOpen ? '' : styles.collapsed} ${resizing ? styles.resizing : ''}`}
-        data-sidebar-width={sidebarWidth}
+        className={`${styles.container} ${sidebarOpen ? '' : styles.collapsed} ${dragWidth !== null ? styles.resizing : ''}`}
+        style={{
+          width: sidebarOpen ? `${displayWidth}px` : 0,
+          flexBasis: sidebarOpen ? `${displayWidth}px` : 0,
+        }}
         aria-hidden={!sidebarOpen}
       >
         {sidebarOpen && (
           <>
-            <div className={styles.resizeHandle} aria-hidden="true" onPointerDown={beginResize} />
             <header className={styles.header}>
               <span>{t('nav.conversations')}</span>
               <div className={styles.headerActions}>
-                <Button
-                  type="text"
-                  danger
-                  size="small"
-                  aria-label={t('conversations.deleteAll')}
-                  icon={<Trash2 size={15} />}
-                  disabled={deletingAll || conversations.length === 0 || onlyEmptyConversation}
-                  onClick={() => void deleteAllConversations()}
-                />
-                <Button
-                  type="text"
-                  size="small"
-                  aria-label={t('conversations.newConversation')}
-                  icon={<Plus size={15} />}
-                  onClick={() => void actions.createConversation()}
-                />
+                <Tooltip title={t('conversations.deleteAll')}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t('conversations.deleteAll')}
+                    disabled={deletingAll || conversations.length === 0 || onlyEmptyConversation}
+                    icon={<Trash2 size={15} />}
+                    onClick={() => void deleteAllConversations()}
+                  />
+                </Tooltip>
+                <Tooltip title={t('conversations.newConversation')}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t('conversations.newConversation')}
+                    icon={<Plus size={15} />}
+                    onClick={() => void actions.createConversation()}
+                  />
+                </Tooltip>
               </div>
             </header>
 
-            <div className={styles.scrollArea}>
+            <div
+              className={styles.scrollArea}
+              ref={listRef}
+              role="listbox"
+              aria-label={t('nav.conversations')}
+            >
               {conversations.length === 0 ? (
-                <div className={styles.emptyWrap}>
-                  <Empty
-                    image={Empty.PRESENTED_IMAGE_SIMPLE}
-                    description={t('conversations.emptyTitle')}
-                  />
-                </div>
+                <div className={styles.emptyWrap}>{t('conversations.emptyTitle')}</div>
               ) : (
                 <div className={styles.list}>
-                  {conversations.map((item) => (
-                    <Dropdown key={item.id} menu={conversationMenu(item)} trigger={['contextMenu']}>
+                  {visibleConversations.map((item) => {
+                    const active = currentConversation?.id === item.id
+                    return (
                       <div
-                        className={`${styles.item} ${currentConversation?.id === item.id ? styles.active : ''}`}
+                        key={item.id}
+                        role="option"
+                        aria-selected={active}
+                        data-active={active}
+                        tabIndex={0}
+                        className={`${styles.item} ${active ? styles.active : ''}`}
+                        onContextMenu={(event) => openConversationMenu(event, item)}
                       >
                         <button
                           type="button"
@@ -193,47 +292,109 @@ const ConversationsSidebar = (): React.JSX.Element => {
                             </span>
                           </span>
                         </button>
-                        <Button
-                          className={styles.deleteButton ?? ''}
-                          type="text"
-                          danger
-                          size="small"
-                          aria-label={t('common.delete')}
-                          icon={<Trash2 size={13} />}
-                          disabled={onlyEmptyConversation}
-                          onClick={() => void actions.deleteConversation(item.id)}
-                        />
+                        <Tooltip title={t('common.delete')}>
+                          <Button
+                            className={styles.deleteButton}
+                            variant="ghost"
+                            size="sm"
+                            aria-label={t('common.delete')}
+                            disabled={onlyEmptyConversation}
+                            icon={<Trash2 size={13} />}
+                            onClick={() => void actions.deleteConversation(item.id)}
+                          />
+                        </Tooltip>
                       </div>
-                    </Dropdown>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
             </div>
+
+            {pageCount > 1 && (
+              <footer className={styles.pagination}>
+                <Tooltip title={t('conversations.previousPage')}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t('conversations.previousPage')}
+                    disabled={safePage <= 1}
+                    icon={<ChevronLeft size={15} />}
+                    onClick={() => goToPage(safePage - 1)}
+                  />
+                </Tooltip>
+                <span className={styles.pageStatus}>
+                  {t('conversations.pageStatus', { page: safePage, pages: pageCount })}
+                </span>
+                <Tooltip title={t('conversations.nextPage')}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t('conversations.nextPage')}
+                    disabled={safePage >= pageCount}
+                    icon={<ChevronRight size={15} />}
+                    onClick={() => goToPage(safePage + 1)}
+                  />
+                </Tooltip>
+              </footer>
+            )}
+
+            <button
+              type="button"
+              aria-label={t('sidebar.resize')}
+              className={`${styles.resizeHandle} ${dragWidth !== null ? styles.resizeHandleActive : ''}`}
+              onPointerDown={beginResize}
+              onDoubleClick={() =>
+                appStore.setConversationsSidebarWidth(SIDEBAR_WIDTH_LIMITS.default)
+              }
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowLeft') {
+                  event.preventDefault()
+                  appStore.setConversationsSidebarWidth(displayWidth - 12)
+                } else if (event.key === 'ArrowRight') {
+                  event.preventDefault()
+                  appStore.setConversationsSidebarWidth(displayWidth + 12)
+                }
+              }}
+            />
           </>
         )}
       </aside>
+
+      <FloatingMenu
+        open={menu !== null}
+        anchor={menu?.anchor ?? null}
+        items={menu?.items ?? []}
+        onClose={() => setMenu(null)}
+      />
+
       <Modal
-        title={t('conversations.renameConversation')}
         open={renameTarget !== null}
-        okText={t('common.rename')}
-        cancelText={t('common.cancel')}
-        confirmLoading={renaming}
-        okButtonProps={{
-          disabled: !renameValue.trim(),
-          ...(light ? { ghost: true as const } : {}),
-        }}
-        onOk={() => void commitRename()}
-        onCancel={() => setRenameTarget(null)}
-        destroyOnHidden
+        title={t('conversations.renameConversation')}
+        onClose={() => setRenameTarget(null)}
+        footer={
+          <>
+            <Button onClick={() => setRenameTarget(null)} disabled={renaming}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="primary"
+              loading={renaming}
+              disabled={!renameValue.trim()}
+              onClick={() => void commitRename()}
+            >
+              {t('common.rename')}
+            </Button>
+          </>
+        }
       >
-        <Input
-          className={styles.renameInput}
+        <TextField
           value={renameValue}
           placeholder={t('conversations.renameConversation')}
-          onChange={(event) => setRenameValue(event.target.value)}
-          onPressEnter={(event) => {
+          ariaLabel={t('conversations.renameConversation')}
+          onChange={setRenameValue}
+          onKeyDown={(event) => {
             if (event.nativeEvent.isComposing || event.keyCode === 229) return
-            void commitRename()
+            if (event.key === 'Enter') void commitRename()
           }}
         />
       </Modal>

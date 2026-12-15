@@ -1,7 +1,3 @@
-/**
- * Russian interface strings.
- */
-
 const ru = {
   app: {
     name: 'AI Chat',
@@ -18,6 +14,7 @@ const ru = {
     copied: 'Скопировано',
     copyImageSource: 'Скопировать источник изображения',
     saveImage: 'Сохранить изображение как...',
+    previewImage: 'Просмотр изображения',
   },
   providers: {
     title: 'Провайдеры',
@@ -237,12 +234,16 @@ const ru = {
   sidebar: {
     hideSidebar: 'Скрыть боковую панель',
     showSidebar: 'Показать боковую панель',
+    resize: 'Изменить ширину боковой панели',
   },
   conversations: {
     newConversation: 'Новый чат',
     renameConversation: 'Переименовать беседу',
     deleteAll: 'Удалить все беседы',
     emptyTitle: 'Бесед пока нет',
+    pageStatus: 'Страница {{page}} из {{pages}}',
+    previousPage: 'Предыдущая страница',
+    nextPage: 'Следующая страница',
   },
   windowControls: {
     minimize: 'Свернуть',
@@ -253,12 +254,27 @@ const ru = {
   settings: {
     title: 'Настройки',
     general: 'Общие',
+    generalDescription: 'Тема, акцентный цвет, язык и параметры интерфейса.',
+    appearanceDescription: 'Настройте тему, навигацию, масштаб и видимость окна.',
     display: 'Отображение',
+    window: 'Окно',
+    windowDescription: 'Управляйте поведением и видимостью системного окна.',
+    windowSection: 'Поведение окна',
     tray: 'Область уведомлений',
+    trayDescription: 'Настройте значок области уведомлений и поведение при закрытии.',
     updates: 'Обновления',
+    updatesDescription:
+      'Поддерживайте AI Chat в актуальном состоянии и просматривайте последнюю версию.',
     telemetry: 'Телеметрия',
+    privacy: 'Конфиденциальность',
+    privacyDescription:
+      'Управляйте анонимными данными об использовании и данными на этом устройстве.',
     logging: 'Логирование',
+    loggingDescription: 'Настройте уровень журналирования и открывайте файлы журналов.',
+    system: 'Система',
+    systemDescription: 'Обновления, журналы и параметры обслуживания.',
     about: 'О приложении',
+    aboutDescription: 'Сведения о приложении, версия и ссылки на исходный код.',
     interfaceLanguage: 'Язык интерфейса',
     interfaceLanguageDescription: 'Изменить язык отображения приложения.',
     timeFormat: 'Формат времени',
@@ -270,11 +286,20 @@ const ru = {
     displaySettings: 'Настройки отображения',
     theme: 'Тема',
     themeDescription: 'Выберите тему оформления приложения.',
-    navbarPosition: 'Положение панели навигации',
-    navbarPositionDescription: 'Разместите элементы навигации слева или сверху.',
-    navbarPositions: {
-      left: 'Слева',
-      top: 'Сверху',
+    accentColor: 'Акцентный цвет',
+    accentColorDescription: 'Выберите цвет выделения для кнопок и элементов управления.',
+    accentColors: {
+      default: 'По умолчанию',
+      orange: 'Оранжевый',
+      bark: 'Кора',
+      sage: 'Шалфей',
+      olive: 'Оливковый',
+      viridian: 'Виридиан',
+      prussianGreen: 'Прусский зелёный',
+      blue: 'Синий',
+      purple: 'Фиолетовый',
+      magenta: 'Маджента',
+      red: 'Красный',
     },
     zoomSettings: 'Настройки масштаба',
     pageZoom: 'Масштаб страницы',
@@ -303,6 +328,7 @@ const ru = {
       'Запускает приложение скрытым в области уведомлений, не показывая его окно.',
     trayUnavailable: 'Интеграция с системным треем недоступна в Linux.',
     alwaysOnTop: 'Поверх всех окон',
+    alwaysOnTopDescription: 'Держать окно поверх других приложений.',
     checkUpdatesOnStartup: 'Проверять обновления при запуске',
     checkUpdatesOnStartupDescription:
       'Автоматически проверять GitHub Releases при запуске приложения.',

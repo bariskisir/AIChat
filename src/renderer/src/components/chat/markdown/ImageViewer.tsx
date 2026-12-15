@@ -1,10 +1,10 @@
-/** Image with lightbox preview and context menu. */
-
-import { Dropdown, Image as AntImage } from 'antd'
 import { Copy, Save } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
+import { useEffect, useId, useState } from 'react'
+import { useTranslation } from '@renderer/hooks/useTranslation'
+import { FloatingMenu, type MenuItem } from '@renderer/ui/DropdownMenu'
 import { blobToDataUrl, suggestImageFileName } from '@renderer/utils/image'
-import styles from '../MessageBubble.module.scss'
+import styles from '../MessageBubble.module.css'
+import { useImageLightbox } from './ImageLightbox'
 
 interface ImageViewerProps {
   src?: string | undefined
@@ -15,22 +15,28 @@ interface ImageViewerProps {
   height?: string | number | undefined
 }
 
-/** Renders markdown images with a click-to-preview lightbox and copy actions. */
-const ImageViewer: React.FC<ImageViewerProps> = ({ src, title, alt, ...props }) => {
+const ImageViewer = ({ src, title, alt, className, width, height }: ImageViewerProps) => {
   const { t } = useTranslation()
+  const lightbox = useImageLightbox()
+  const entryId = useId()
+  const [menuAnchor, setMenuAnchor] = useState<{ x: number; y: number } | null>(null)
 
-  /** Fetches one image source and writes its binary data to the clipboard. */
+  useEffect(() => {
+    if (!lightbox || !src) return
+    lightbox.register({ id: entryId, src, alt: alt ?? title ?? '' })
+    return () => lightbox.unregister(entryId)
+  }, [alt, entryId, lightbox, src, title])
+
   const handleCopyImage = async (imageSrc: string): Promise<void> => {
     try {
       const response = await fetch(imageSrc)
       const blob = await response.blob()
       await navigator.clipboard.write([new ClipboardItem({ [blob.type || 'image/png']: blob })])
     } catch {
-      // cross-origin fetches are blocked by CSP; silently skip
+      return
     }
   }
 
-  /** Fetches one image source and writes it to a user-chosen file. */
   const handleSaveImage = async (imageSrc: string, baseName: string): Promise<void> => {
     try {
       const response = await fetch(imageSrc)
@@ -38,45 +44,62 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ src, title, alt, ...props }) 
       const dataUrl = await blobToDataUrl(blob)
       await window.app.saveFile(suggestImageFileName(baseName, blob.type), dataUrl)
     } catch {
-      // cross-origin fetches are blocked by CSP; silently skip
+      return
     }
   }
 
   if (!src) return null
 
-  const contextMenuItems = [
+  const menuItems: MenuItem[] = [
     {
       key: 'save-image',
       label: t('common.saveImage'),
       icon: <Save size={14} />,
-      /** Writes the rendered image bytes to a user-chosen file. */
-      onClick: () => void handleSaveImage(src, title ?? alt ?? 'image'),
+      onSelect: () => void handleSaveImage(src, title ?? alt ?? 'image'),
     },
     {
       key: 'copy-image',
       label: t('common.copy'),
       icon: <Copy size={14} />,
-      /** Copies the rendered image bytes. */
-      onClick: () => void handleCopyImage(src),
+      onSelect: () => void handleCopyImage(src),
     },
     {
       key: 'copy-url',
       label: t('common.copyImageSource'),
       icon: <Copy size={14} />,
-      /** Copies the original image source URL. */
-      onClick: () => void navigator.clipboard.writeText(src),
+      onSelect: () => void navigator.clipboard.writeText(src),
     },
   ]
 
   return (
-    <Dropdown menu={{ items: contextMenuItems }} trigger={['contextMenu']}>
-      <AntImage
-        src={src}
-        className={styles.markdownImage}
-        onContextMenu={(e) => e.stopPropagation()}
-        {...props}
+    <>
+      <button
+        type="button"
+        className={styles.imageButton}
+        aria-label={title || alt || t('common.previewImage')}
+        onClick={() => lightbox?.open(entryId)}
+      >
+        <img
+          src={src}
+          alt={alt ?? ''}
+          title={title}
+          width={width}
+          height={height}
+          className={`${styles.markdownImage} ${className ?? ''}`}
+          onContextMenu={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            setMenuAnchor({ x: event.clientX, y: event.clientY })
+          }}
+        />
+      </button>
+      <FloatingMenu
+        open={menuAnchor !== null}
+        anchor={menuAnchor}
+        items={menuItems}
+        onClose={() => setMenuAnchor(null)}
       />
-    </Dropdown>
+    </>
   )
 }
 

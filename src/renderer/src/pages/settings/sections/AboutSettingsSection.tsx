@@ -1,50 +1,64 @@
-/**
- * Renders application identity, author, repository, and support links.
- */
-
-import { Button, Tag } from 'antd'
 import { ExternalLink } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import { APP_AUTHOR, APP_AUTHOR_URL, APP_REPO, APP_REPO_URL } from '@shared/index'
 import logoUrl from '../../../../../../build/icon.svg'
 import { useDesktopActions } from '@renderer/hooks/useDesktopActions'
-import { useAppSelector } from '@renderer/store'
+import { useTranslation } from '@renderer/hooks/useTranslation'
+import { useAppSelector } from '@renderer/state/useAppStore'
+import { Button } from '@renderer/ui/Button'
+import { Tag } from '@renderer/ui/Feedback'
 import SettingLabel from '../components/SettingLabel'
-import styles from '../SettingsPage.module.scss'
+import styles from '../SettingsPage.module.css'
 
-/** Displays reusable application metadata and project links. */
 const AboutSettingsSection = (): React.JSX.Element => {
-  const version = useAppSelector((state) => state.app.version)
+  const version = useAppSelector((state) => state.version)
   const desktopActions = useDesktopActions()
   const { t } = useTranslation()
 
   return (
-    <div className={styles.settingContainer}>
-      <div className={styles.aboutHero}>
-        <img src={logoUrl} alt="" />
-        <h2>{t('app.name')}</h2>
-        <p>{t('app.tagline')}</p>
-        <Tag>v{version}</Tag>
-      </div>
-      <section className={styles.settingGroup}>
-        <div className={styles.settingRow}>
-          <SettingLabel title={t('settings.author')} description={APP_AUTHOR} />
-          <Button
-            type="text"
-            icon={<ExternalLink size={14} />}
-            onClick={() => void desktopActions.openExternal(APP_AUTHOR_URL)}
-          />
+    <>
+      <header className={styles.pageHeader}>
+        <div className={styles.pageTitleGroup}>
+          <h1>{t('settings.about')}</h1>
+          <p>{t('settings.aboutDescription')}</p>
         </div>
-        <div className={styles.settingRow}>
-          <SettingLabel title={t('settings.sourceCode')} description={APP_REPO} />
-          <Button
-            type="text"
-            icon={<ExternalLink size={14} />}
-            onClick={() => void desktopActions.openExternal(APP_REPO_URL)}
-          />
+      </header>
+      <section className={styles.groupSection}>
+        <div className={styles.card}>
+          <div className={styles.aboutHero}>
+            <img className={styles.aboutLogo} src={logoUrl} alt="" />
+            <div className={styles.aboutMeta}>
+              <div className={styles.aboutTitleRow}>
+                <h2>{t('app.name')}</h2>
+                <Tag tone="primary">v{version}</Tag>
+              </div>
+              <p>{t('app.tagline')}</p>
+            </div>
+          </div>
+          <div className={styles.row}>
+            <SettingLabel title={t('settings.author')} description={APP_AUTHOR} />
+            <div className={styles.control}>
+              <Button
+                variant="ghost"
+                aria-label={t('settings.author')}
+                icon={<ExternalLink size={14} />}
+                onClick={() => void desktopActions.openExternal(APP_AUTHOR_URL)}
+              />
+            </div>
+          </div>
+          <div className={styles.row}>
+            <SettingLabel title={t('settings.sourceCode')} description={APP_REPO} />
+            <div className={styles.control}>
+              <Button
+                variant="ghost"
+                aria-label={t('settings.sourceCode')}
+                icon={<ExternalLink size={14} />}
+                onClick={() => void desktopActions.openExternal(APP_REPO_URL)}
+              />
+            </div>
+          </div>
         </div>
       </section>
-    </div>
+    </>
   )
 }
 

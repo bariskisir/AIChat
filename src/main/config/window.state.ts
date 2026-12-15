@@ -1,11 +1,6 @@
-/**
- * Validates persisted desktop-window state and restores bounds only on connected displays.
- */
-
 import type { SidebarState } from '@shared/index'
 import { z } from 'zod'
 
-/** Describes one rectangular desktop region in physical Electron coordinates. */
 export interface WindowBounds {
   x: number
   y: number
@@ -13,13 +8,11 @@ export interface WindowBounds {
   height: number
 }
 
-/** Stores the last normal bounds, native display mode, and conversation sidebar state. */
 export interface PersistedWindowState {
   revision: 1
   bounds: WindowBounds
   maximized: boolean
   fullScreen: boolean
-  /** Older documents predate sidebar persistence and remain valid when absent. */
   sidebar?: SidebarState | undefined
 }
 
@@ -32,7 +25,7 @@ const boundsSchema = z.object({
 
 const sidebarSchema = z.object({
   open: z.boolean(),
-  width: z.number().min(1).max(100_000),
+  width: z.number().min(1).max(100_000).optional(),
 })
 
 const windowStateSchema = z.object({
@@ -43,13 +36,11 @@ const windowStateSchema = z.object({
   sidebar: sidebarSchema.optional(),
 })
 
-/** Returns validated persisted state or null when the stored document is malformed. */
 export const parsePersistedWindowState = (input: unknown): PersistedWindowState | null => {
   const parsed = windowStateSchema.safeParse(input)
   return parsed.success ? parsed.data : null
 }
 
-/** Calculates the overlapping area shared by two rectangles. */
 const intersectionArea = (left: WindowBounds, right: WindowBounds): number => {
   const width = Math.max(
     0,
@@ -62,14 +53,9 @@ const intersectionArea = (left: WindowBounds, right: WindowBounds): number => {
   return width * height
 }
 
-/** Clamps one coordinate between inclusive lower and upper bounds. */
 const clamp = (value: number, minimum: number, maximum: number): number =>
   Math.min(Math.max(value, minimum), maximum)
 
-/**
- * Fits saved bounds inside the connected work area they overlap most, or declines stale
- * off-screen coordinates so Electron can use its centered default.
- */
 export const fitWindowBoundsToDisplays = (
   bounds: WindowBounds,
   workAreas: WindowBounds[],

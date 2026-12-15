@@ -1,15 +1,15 @@
-/** Renders a searchable centered model selector with favorites and capability icons. */
-
+import { Bot, Brain, ChevronsUpDown, Eye, Image, Star } from 'lucide-react'
 import { useDeferredValue, useMemo, useState } from 'react'
-import { Button, Input, Modal, Tooltip } from 'antd'
-import { Bot, Brain, ChevronsUpDown, Eye, Image, Search, Star } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import type { ModelDescriptor, ModelReference, ProviderSummary } from '@shared/index'
 import { getSearchMatchScore } from '@renderer/utils/modelSearch'
+import { useTranslation } from '@renderer/hooks/useTranslation'
+import { Button } from '@renderer/ui/Button'
+import { Tooltip } from '@renderer/ui/Feedback'
+import { SearchField } from '@renderer/ui/Fields'
+import { Modal } from '@renderer/ui/Modal'
 import ModelAvatar from './ModelAvatar'
-import styles from './ModelSelect.module.scss'
+import styles from './ModelSelect.module.css'
 
-/** Properties accepted by the reusable provider-qualified model picker. */
 export interface ModelSelectProps {
   models: ModelDescriptor[]
   providers: ProviderSummary[]
@@ -21,18 +21,15 @@ export interface ModelSelectProps {
   onFavorite?: (model: ModelReference, favorite: boolean) => void
 }
 
-/** Encodes a model pair into an unambiguous scalar value. */
 export const modelReferenceKey = (model: ModelReference): string =>
   `${encodeURIComponent(model.providerId)}::${encodeURIComponent(model.modelId)}`
 
-/** Describes one ordered group in the searchable model catalog. */
 interface ModelGroup {
   key: string
   label: string
   models: ModelDescriptor[]
 }
 
-/** Displays favorite chat models first and groups the remaining catalog by provider. */
 const ModelSelect = ({
   models,
   providers,
@@ -97,14 +94,12 @@ const ModelSelect = ({
     ]
   }, [chatModels, deferredSearch, providerNames, providers, t])
 
-  /** Selects one model and closes the popup. */
   const select = (model: ModelReference | null): void => {
     onChange(model)
     setOpen(false)
     setSearch('')
   }
 
-  /** Renders compact capability icons for one model. */
   const renderCapabilityIcons = (model: ModelDescriptor): React.JSX.Element => (
     <span className={styles.capabilityIcons}>
       {model.capabilities.vision && (
@@ -128,7 +123,7 @@ const ModelSelect = ({
   return (
     <>
       <Button
-        type="text"
+        variant="ghost"
         disabled={disabled ?? false}
         className={`${styles.trigger} ${className ?? ''}`}
         aria-label={t('chat.selectModel')}
@@ -150,26 +145,19 @@ const ModelSelect = ({
         <ChevronsUpDown size={14} />
       </Button>
       <Modal
-        width={520}
-        title={null}
         open={open}
-        footer={null}
-        centered
-        closable={false}
-        destroyOnHidden
-        onCancel={() => {
+        title={t('chat.selectModel')}
+        wide
+        onClose={() => {
           setOpen(false)
           setSearch('')
         }}
-        styles={{ body: { padding: '12px 16px' } }}
       >
-        <Input
-          allowClear
-          autoFocus
-          prefix={<Search size={14} />}
+        <SearchField
           value={search}
           placeholder={t('chat.filterByTag')}
-          onChange={(event) => setSearch(event.target.value)}
+          ariaLabel={t('chat.filterByTag')}
+          onChange={setSearch}
         />
         <div className={styles.catalog}>
           {groups.length === 0 ? (
@@ -201,9 +189,12 @@ const ModelSelect = ({
                           title={model.favorite ? t('chat.removeFavorite') : t('chat.addFavorite')}
                         >
                           <Button
-                            type="text"
-                            size="small"
-                            className={model.favorite ? (styles.favorite ?? '') : ''}
+                            variant="ghost"
+                            size="sm"
+                            className={model.favorite ? styles.favorite : ''}
+                            aria-label={
+                              model.favorite ? t('chat.removeFavorite') : t('chat.addFavorite')
+                            }
                             icon={
                               <Star size={14} fill={model.favorite ? 'currentColor' : 'none'} />
                             }
@@ -219,12 +210,7 @@ const ModelSelect = ({
           )}
         </div>
         {allowClear && value && (
-          <Button
-            className={styles.clearButton ?? ''}
-            type="text"
-            danger
-            onClick={() => select(null)}
-          >
+          <Button variant="ghost" size="sm" block onClick={() => select(null)}>
             {t('chat.clearModel')}
           </Button>
         )}

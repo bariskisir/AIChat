@@ -1,14 +1,25 @@
-/** Unit tests for the image save-as helpers shared by the markdown image viewer. */
-
-// @vitest-environment jsdom
-
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   blobToDataUrl,
   imageExtensionFromMime,
   sanitizeImageFileName,
   suggestImageFileName,
 } from '@renderer/utils/image'
+
+class NodeFileReader {
+  public result: string | null = null
+  public onload: (() => void) | null = null
+  public onerror: (() => void) | null = null
+
+  public readAsDataURL(blob: Blob): void {
+    void blob.arrayBuffer().then((buffer) => {
+      this.result = `data:${blob.type};base64,${Buffer.from(buffer).toString('base64')}`
+      this.onload?.()
+    })
+  }
+}
+
+vi.stubGlobal('FileReader', NodeFileReader)
 
 describe('imageExtensionFromMime', () => {
   it('maps known image MIME types to their file extensions', () => {

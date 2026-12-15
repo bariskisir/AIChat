@@ -1,30 +1,24 @@
-/** Live preview for PlantUML diagram blocks served by the public PlantUML endpoint. */
-
 import { deflateRaw } from 'pako'
 import { memo, useCallback } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useTranslation } from '@renderer/hooks/useTranslation'
 import ImagePreviewLayout from './ImagePreviewLayout'
-import styles from '../../MessageBubble.module.scss'
+import styles from '../../MessageBubble.module.css'
 import type { BasicPreviewHandles, BasicPreviewProps } from './types'
 import { renderSvgInShadowHost } from './renderSvgInShadowHost'
 import { useDebouncedRender } from './useDebouncedRender'
 
 const PLANTUML_ENDPOINT = 'https://www.plantuml.com/plantuml'
 
-/** The 64-symbol alphabet PlantUML uses instead of the standard base64 table. */
 const SEXTET_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_'
 
-/** Maps a six-bit value to its PlantUML alphabet character. */
 const sextetChar = (value: number): string => SEXTET_ALPHABET[value & 0x3f] ?? '?'
 
-/** Spreads up to three bytes across four PlantUML alphabet characters. */
 const bytesToSextets = (first: number, second: number, third: number): string =>
   sextetChar(first >> 2) +
   sextetChar(((first & 0x03) << 4) | (second >> 4)) +
   sextetChar(((second & 0x0f) << 2) | (third >> 6)) +
   sextetChar(third & 0x3f)
 
-/** Deflates and alphabet-encodes diagram source for the PlantUML endpoint. */
 const compressDiagramSource = (source: string): string => {
   const raw = deflateRaw(new TextEncoder().encode(source))
   let encoded = ''
@@ -34,7 +28,6 @@ const compressDiagramSource = (source: string): string => {
   return encoded
 }
 
-/** Builds the public PlantUML request URL for one output format. */
 const plantUmlUrlFor = (format: 'png' | 'svg', source: string): string =>
   `${PLANTUML_ENDPOINT}/${format}/${compressDiagramSource(source)}`
 
@@ -42,11 +35,9 @@ export interface PlantUmlPreviewProps extends BasicPreviewProps {
   ref?: React.RefObject<BasicPreviewHandles | null> | undefined
 }
 
-/** Renders PlantUML source by fetching an SVG from the public server. */
 const PlantUmlPreview = ({ children, ref }: PlantUmlPreviewProps) => {
   const { t } = useTranslation()
 
-  /** Fetches and mounts the latest PlantUML SVG while localizing server failures. */
   const renderPlantUml = useCallback(
     async (content: string, container: HTMLDivElement) => {
       const response = await fetch(plantUmlUrlFor('svg', content))

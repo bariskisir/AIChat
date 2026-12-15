@@ -1,7 +1,3 @@
-/**
- * Adds the typed preload bridge to the renderer Window interface.
- */
-
 interface Window {
   app: import('@shared/index').ApiBridge
 }
@@ -17,6 +13,11 @@ declare module '*.svg' {
 }
 
 declare module '*.scss' {
+  const classes: Record<string, string>
+  export default classes
+}
+
+declare module '*.css' {
   const classes: Record<string, string>
   export default classes
 }

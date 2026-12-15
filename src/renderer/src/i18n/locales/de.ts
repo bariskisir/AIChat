@@ -1,7 +1,3 @@
-/**
- * German interface strings.
- */
-
 const de = {
   app: {
     name: 'AI Chat',
@@ -18,6 +14,7 @@ const de = {
     copied: 'Kopiert',
     copyImageSource: 'Bildquelle kopieren',
     saveImage: 'Bild speichern unter...',
+    previewImage: 'Bildvorschau',
   },
   providers: {
     title: 'Anbieter',
@@ -238,12 +235,16 @@ const de = {
   sidebar: {
     hideSidebar: 'Seitenleiste ausblenden',
     showSidebar: 'Seitenleiste anzeigen',
+    resize: 'Seitenleiste anpassen',
   },
   conversations: {
     newConversation: 'Neuer Chat',
     renameConversation: 'Unterhaltung umbenennen',
     deleteAll: 'Alle Unterhaltungen löschen',
     emptyTitle: 'Noch keine Unterhaltungen',
+    pageStatus: 'Seite {{page}} von {{pages}}',
+    previousPage: 'Vorherige Seite',
+    nextPage: 'Nächste Seite',
   },
   windowControls: {
     minimize: 'Minimieren',
@@ -254,12 +255,25 @@ const de = {
   settings: {
     title: 'Einstellungen',
     general: 'Allgemein',
+    generalDescription: 'Design, Akzentfarbe, Sprache und Oberflächeneinstellungen.',
+    appearanceDescription: 'Design, Navigation, Zoom und Fenstersichtbarkeit anpassen.',
     display: 'Anzeige',
+    window: 'Fenster',
+    windowDescription: 'Steuern Sie das Verhalten und die Sichtbarkeit des nativen Fensters.',
+    windowSection: 'Fensterverhalten',
     tray: 'Infobereich',
+    trayDescription: 'Infobereich-Symbol und Verhalten beim Schließen konfigurieren.',
     updates: 'Updates',
+    updatesDescription: 'AI Chat aktuell halten und die neueste Version ansehen.',
     telemetry: 'Telemetrie',
+    privacy: 'Datenschutz',
+    privacyDescription: 'Anonyme Nutzungsdaten und lokal gespeicherte Informationen verwalten.',
     logging: 'Protokollierung',
+    loggingDescription: 'Protokollierungsstufe steuern und Protokolldateien öffnen.',
+    system: 'System',
+    systemDescription: 'Updates, Protokolle und Wartungsoptionen.',
     about: 'Über',
+    aboutDescription: 'Anwendungsdetails, Version und Quellcode-Links.',
     interfaceLanguage: 'Oberflächensprache',
     interfaceLanguageDescription: 'Wählen Sie die Sprache der Anwendung.',
     timeFormat: 'Zeitformat',
@@ -271,11 +285,21 @@ const de = {
     displaySettings: 'Anzeigeeinstellungen',
     theme: 'Design',
     themeDescription: 'Wählen Sie das Erscheinungsbild der Anwendung.',
-    navbarPosition: 'Position der Navigationsleiste',
-    navbarPositionDescription: 'Platzieren Sie die Navigation links oder oben.',
-    navbarPositions: {
-      left: 'Links',
-      top: 'Oben',
+    accentColor: 'Akzentfarbe',
+    accentColorDescription:
+      'Wählen Sie die Hervorhebungsfarbe für Schaltflächen und Steuerelemente.',
+    accentColors: {
+      default: 'Standard',
+      orange: 'Orange',
+      bark: 'Rinde',
+      sage: 'Salbei',
+      olive: 'Oliv',
+      viridian: 'Viridian',
+      prussianGreen: 'Preußischgrün',
+      blue: 'Blau',
+      purple: 'Violett',
+      magenta: 'Magenta',
+      red: 'Rot',
     },
     zoomSettings: 'Zoomeinstellungen',
     pageZoom: 'Seitenzoom',
@@ -306,6 +330,7 @@ const de = {
       'Startet die Anwendung im Infobereich ausgeblendet, ohne das Fenster anzuzeigen.',
     trayUnavailable: 'Die Infobereich-Integration ist unter Linux nicht verfügbar.',
     alwaysOnTop: 'Immer im Vordergrund',
+    alwaysOnTopDescription: 'Das Fenster über anderen Anwendungen halten.',
     checkUpdatesOnStartup: 'Beim Start nach Updates suchen',
     checkUpdatesOnStartupDescription:
       'Beim Start der Anwendung nach einer neuen AI Chat-Version suchen.',

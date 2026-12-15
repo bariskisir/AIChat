@@ -1,14 +1,11 @@
-/** Renders web-search status as an expandable box that reveals its references. */
-
-import { useState } from 'react'
 import { ChevronRight, Globe } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
+import { useState } from 'react'
 import type { Citation } from '@shared/index'
-import { citationHostname } from '@renderer/utils/citations'
 import { BingLogo, DuckDuckGoLogo, GoogleLogo } from '@renderer/components/app/icons'
-import styles from './SearchBlock.module.scss'
+import { useTranslation } from '@renderer/hooks/useTranslation'
+import { citationHostname } from '@renderer/utils/citations'
+import styles from './SearchBlock.module.css'
 
-/** Returns the monochrome mark of the selected web-search engine. */
 const engineIcon = (engine: string): React.JSX.Element => {
   if (engine === 'google') return <GoogleLogo width={15} height={15} />
   if (engine === 'bing') return <BingLogo width={15} height={15} />
@@ -16,7 +13,6 @@ const engineIcon = (engine: string): React.JSX.Element => {
   return <Globe size={15} className={styles.fallback} />
 }
 
-/** Properties accepted by the web-search presentation. */
 export interface SearchBlockProps {
   running: boolean
   failed: boolean
@@ -25,7 +21,6 @@ export interface SearchBlockProps {
   citations: Citation[]
 }
 
-/** Renders one reference row: website and page title. */
 const SearchReference = ({ citation }: { citation: Citation }) => (
   <button
     type="button"
@@ -40,7 +35,6 @@ const SearchReference = ({ citation }: { citation: Citation }) => (
   </button>
 )
 
-/** Shows search status in a reasoning-style header and its references when expanded. */
 const SearchBlock = ({
   running,
   failed,

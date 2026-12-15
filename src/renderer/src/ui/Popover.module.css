@@ -1,0 +1,21 @@
+.popover {
+  position: fixed;
+  z-index: 1500;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-select-popup-bg);
+  box-shadow: var(--shadow-select-popup);
+  animation: popoverIn 120ms ease-out;
+}
+
+@keyframes popoverIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

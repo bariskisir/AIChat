@@ -1,5 +1,3 @@
-/** Centralized Zod schemas for every validated IPC boundary. */
-
 import {
   LOG_LEVELS,
   MAX_CHAT_ERROR_LENGTH,
@@ -11,7 +9,6 @@ import { z } from 'zod'
 
 export const idSchema = z.string().min(1).max(200)
 export const conversationIdSchema = z.uuid()
-/** Accepts known levels plus future server-supplied extras such as `max`. */
 export const reasoningEffortSchema = z.union([z.enum(REASONING_EFFORTS), z.string().min(1).max(50)])
 export const modelReferenceSchema = z.object({ providerId: idSchema, modelId: idSchema })
 
@@ -30,7 +27,6 @@ export const attachmentSchema = z.object({
   dataUrl: z.string().max(30_000_000).optional(),
 })
 
-/** Bounds one pasted-text attachment to the extracted-text budget every provider gets. */
 export const createTextAttachmentSchema = z.object({
   conversationId: conversationIdSchema,
   text: z.string().min(1).max(10_000_000),
@@ -163,5 +159,5 @@ export const fileSaveSchema = z.object({
 
 export const sidebarStateSchema = z.object({
   open: z.boolean(),
-  width: z.number().min(1).max(100_000),
+  width: z.number().min(1).max(100_000).optional(),
 })

@@ -1,15 +1,12 @@
-/** Scopes model-generated <style> tags to the markdown subtree. */
-
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { copyDocumentStylesToShadowRoot } from './shadowDomStyles'
-import styles from './ShadowDomStyle.module.scss'
+import styles from './ShadowDomStyle.module.css'
 
 interface Props {
   children: React.ReactNode
 }
 
-/** Copies all document stylesheets into a shadow root so styles stay local. */
 const ShadowDomStyle: React.FC<Props> = ({ children }) => {
   const hostRef = useRef<HTMLDivElement>(null)
   const [shadowRoot, setShadowRoot] = useState<ShadowRoot | null>(null)
