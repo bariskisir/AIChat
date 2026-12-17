@@ -157,6 +157,7 @@ const ModelSelect = ({
           value={search}
           placeholder={t('chat.filterByTag')}
           ariaLabel={t('chat.filterByTag')}
+          autoFocus
           onChange={setSearch}
         />
         <div className={styles.catalog}>

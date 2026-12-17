@@ -13,8 +13,9 @@ import {
 } from '@main/http/bun.fetch'
 import {
   buildOpencodeHeaders,
-  createOpencodeTraceHeaders,
-  opencodeProjectId,
+  getOpencodeClientVersion,
+  OPENCODE_CLIENT_VERSION_CACHE_TTL_MS,
+  OPENCODE_LATEST_URL,
   resetOpencodeClientVersionCache,
 } from '@main/providers/opencode/opencode.protocol'
 
@@ -60,44 +61,51 @@ describe('BunFetch TLS and Header Protocol', () => {
     expect(headers).not.toHaveProperty('accept-language')
   })
 
-  it('generates a 40-character hex project identifier and caches it across requests', () => {
-    const first = opencodeProjectId()
-    expect(first).toMatch(/^[0-9a-f]{40}$/)
-    const second = opencodeProjectId()
-    expect(first).toBe(second)
+  it('caches the OpenCode client version for one hour using a plain GET', async () => {
+    let now = 1_000_000
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    let version = '2.1.4'
+    const fetchMock = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) => {
+      return new Response(JSON.stringify({ version }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    })
+    vi.stubGlobal('fetch', fetchMock)
 
-    process.env.OPENCODE_PROJECT = 'custom-project-id'
-    expect(opencodeProjectId()).toBe('custom-project-id')
+    try {
+      await expect(getOpencodeClientVersion()).resolves.toBe('2.1.4')
+      expect(fetchMock).toHaveBeenCalledWith(
+        OPENCODE_LATEST_URL,
+        expect.objectContaining({ method: 'GET' }),
+      )
+      const init = fetchMock.mock.calls[0]?.[1]
+      expect(init?.headers).toBeUndefined()
+
+      now += OPENCODE_CLIENT_VERSION_CACHE_TTL_MS - 1
+      await expect(getOpencodeClientVersion()).resolves.toBe('2.1.4')
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+
+      now += 1
+      version = '2.1.5'
+      await expect(getOpencodeClientVersion()).resolves.toBe('2.1.5')
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    } finally {
+      nowSpy.mockRestore()
+    }
   })
 
-  it('generates compliant W3C and B3 distributed trace headers', () => {
-    const traces = createOpencodeTraceHeaders()
-    expect(traces.traceparent).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/)
-    expect(traces.b3).toMatch(/^[0-9a-f]{32}-[0-9a-f]{16}-1-[0-9a-f]{16}$/)
-  })
-
-  it('builds canonical OpenCode request headers with Bun wire casing', () => {
+  it('builds only the minimal OpenCode request headers', () => {
     const headers = buildOpencodeHeaders({
       version: '2.1.4',
-      apiKey: '',
+      apiKey: 'hidden-key',
       conversationId: 'test-conversation-123',
       customHeaders: { 'x-custom': 'val', 'User-Agent': 'ignored', 'x-api-key': 'ignored' },
     })
 
+    expect(Object.keys(headers).sort()).toEqual(['User-Agent', 'x-opencode-session'])
     expect(headers['User-Agent']).toBe('opencode/latest/2.1.4/cli')
-    expect(headers.Authorization).toBe('Bearer public')
-    expect(headers['x-opencode-client']).toBe('cli')
-    expect(headers['x-opencode-project']).toMatch(/^[0-9a-f]{40}$/)
     expect(headers['x-opencode-session']).toMatch(/^ses_[0-9a-f]{12}[A-Za-z0-9]{14}$/)
-    expect(headers['x-opencode-session-id']).toBe(headers['x-opencode-session'])
-    expect(headers['x-session-affinity']).toBe(headers['x-opencode-session'])
-    expect(headers['x-session-id']).toBe(headers['x-opencode-session'])
-    expect(headers['X-Session-Id']).toBe(headers['x-opencode-session'])
-    expect(headers.Accept).toBe('*/*')
-    expect(headers['Accept-Encoding']).toBe('gzip, deflate, br, zstd')
-    expect(headers.Connection).toBe('keep-alive')
-    expect(headers['x-custom']).toBe('val')
-    expect(headers).not.toHaveProperty('x-api-key')
   })
 
   it('executes real HTTP requests, streaming response body and decompressing gzip', async () => {

@@ -13,7 +13,7 @@ import {
   inferModelGroup,
   parseCatalogReasoningEfforts,
 } from '../model.qualification'
-import { getOpencodeClientVersion, opencodeUserAgent } from '../opencode/opencode.protocol'
+import { buildOpencodeHeaders, getOpencodeClientVersion } from '../opencode/opencode.protocol'
 import type LoggerService from '../../logging/logger.service'
 
 /** Creates a status-only API error without exposing response bodies or request credentials. */
@@ -33,24 +33,14 @@ export class OpenAiCompatibleFamily implements ProviderFamily {
   ): Promise<ProviderModelDefinition[]> {
     if (!connection.baseUrl) throw new Error('API URL is required for OpenAI-compatible providers.')
     const baseUrl = normalizeOpenAiBaseUrl(connection.baseUrl)
-    const headers: Record<string, string> = {
-      ...(connection.customHeaders ?? {}),
-    }
-    const isBun = connection.fetchType === 'bun' || connection.id === 'opencode'
-    if (connection.id === 'opencode') {
-      for (const key of Object.keys(headers)) {
-        if (key.toLowerCase() === 'user-agent') delete headers[key]
-      }
-      headers['User-Agent'] = opencodeUserAgent(await getOpencodeClientVersion())
-      headers['x-opencode-client'] = 'cli'
-      headers.Accept = '*/*'
-      headers.Connection = 'keep-alive'
-    }
-    if (connection.apiKey) {
+    const isOpencode = connection.id === 'opencode'
+    const headers: Record<string, string> = isOpencode
+      ? buildOpencodeHeaders({ version: await getOpencodeClientVersion() })
+      : { ...(connection.customHeaders ?? {}) }
+    const isBun = connection.fetchType === 'bun' || isOpencode
+    if (!isOpencode && connection.apiKey) {
       headers.Authorization = `Bearer ${connection.apiKey}`
       headers['x-api-key'] = connection.apiKey
-    } else if (connection.id === 'opencode') {
-      headers.Authorization = 'Bearer public'
     }
     const catalogUrl =
       connection.id === 'opencode' ? 'https://opencode.ai/inference/v1/models' : `${baseUrl}/models`

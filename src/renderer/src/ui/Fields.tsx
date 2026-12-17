@@ -1,5 +1,5 @@
 import { Eye, EyeOff, Minus, Plus, Search, X } from 'lucide-react'
-import { type KeyboardEvent, useEffect, useState } from 'react'
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import styles from './Field.module.css'
 
 interface TextFieldProps {
@@ -102,6 +102,7 @@ interface SearchFieldProps {
   value: string
   placeholder?: string | undefined
   disabled?: boolean
+  autoFocus?: boolean
   className?: string | undefined
   ariaLabel?: string | undefined
   onChange: (value: string) => void
@@ -111,34 +112,44 @@ export const SearchField = ({
   value,
   placeholder,
   disabled = false,
+  autoFocus = false,
   className,
   ariaLabel,
   onChange,
-}: SearchFieldProps): React.JSX.Element => (
-  <div className={`${styles.searchWrap} ${className ?? ''}`}>
-    <Search size={13} className={styles.searchIcon} />
-    <input
-      type="text"
-      className={`${styles.field} ${styles.searchInput}`}
-      value={value}
-      placeholder={placeholder}
-      disabled={disabled}
-      aria-label={ariaLabel}
-      onChange={(event) => onChange(event.target.value)}
-    />
-    {value && (
-      <button
-        type="button"
-        className={styles.iconActionButton}
+}: SearchFieldProps): React.JSX.Element => {
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (autoFocus) inputRef.current?.focus()
+  }, [autoFocus])
+
+  return (
+    <div className={`${styles.searchWrap} ${className ?? ''}`}>
+      <Search size={13} className={styles.searchIcon} />
+      <input
+        ref={inputRef}
+        type="text"
+        className={`${styles.field} ${styles.searchInput}`}
+        value={value}
+        placeholder={placeholder}
         disabled={disabled}
-        aria-label="Clear"
-        onClick={() => onChange('')}
-      >
-        <X size={13} />
-      </button>
-    )}
-  </div>
-)
+        aria-label={ariaLabel}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {value && (
+        <button
+          type="button"
+          className={styles.iconActionButton}
+          disabled={disabled}
+          aria-label="Clear"
+          onClick={() => onChange('')}
+        >
+          <X size={13} />
+        </button>
+      )}
+    </div>
+  )
+}
 
 interface TextAreaFieldProps {
   value: string

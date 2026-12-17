@@ -27,7 +27,7 @@ import { httpFetch } from '../http/http.fetch'
 import { bunFetch } from '../http/bun.fetch'
 import type LoggerService from '../logging/logger.service'
 import { normalizeOpenAiBaseUrl } from './openai-compatible/openai-compatible.base-url'
-import { getOpencodeClientVersion, opencodeUserAgent } from './opencode/opencode.protocol'
+import { buildOpencodeHeaders, getOpencodeClientVersion } from './opencode/opencode.protocol'
 import type { ProviderFamily } from './provider.family'
 
 /** One persisted provider record with plaintext credentials and selected catalog entries. */
@@ -1008,24 +1008,14 @@ export class ProviderRegistry {
   private async fetchModels(provider: ProviderConnectionInput): Promise<ProviderModelDefinition[]> {
     if (!provider.baseUrl) throw new Error('API URL is required for OpenAI-compatible providers.')
     const baseUrl = normalizeOpenAiBaseUrl(provider.baseUrl)
-    const headers: Record<string, string> = {
-      ...(provider.customHeaders ?? {}),
-    }
-    const isBun = provider.fetchType === 'bun' || provider.id === 'opencode'
-    if (provider.id === 'opencode') {
-      for (const key of Object.keys(headers)) {
-        if (key.toLowerCase() === 'user-agent') delete headers[key]
-      }
-      headers['User-Agent'] = opencodeUserAgent(await getOpencodeClientVersion())
-      headers['x-opencode-client'] = 'cli'
-      headers.Accept = '*/*'
-      headers.Connection = 'keep-alive'
-    }
-    if (provider.apiKey) {
+    const isOpencode = provider.id === 'opencode'
+    const headers: Record<string, string> = isOpencode
+      ? buildOpencodeHeaders({ version: await getOpencodeClientVersion() })
+      : { ...(provider.customHeaders ?? {}) }
+    const isBun = provider.fetchType === 'bun' || isOpencode
+    if (!isOpencode && provider.apiKey) {
       headers.Authorization = `Bearer ${provider.apiKey}`
       headers['x-api-key'] = provider.apiKey
-    } else if (provider.id === 'opencode') {
-      headers.Authorization = 'Bearer public'
     }
     const catalogUrl =
       provider.id === 'opencode' ? 'https://opencode.ai/inference/v1/models' : `${baseUrl}/models`

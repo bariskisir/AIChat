@@ -231,7 +231,7 @@ describe('ChatService batch routing', () => {
     )
   })
 
-  it('uses the streaming responses endpoint for OpenCode quick-model tasks', async () => {
+  it('uses the minimal chat endpoint for OpenCode quick-model tasks', async () => {
     const fetchMock = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) => {
       if (String(_input).includes('opencode.ai/update/api')) {
         return new Response(JSON.stringify({ version: '2.0.29' }), {
@@ -239,13 +239,10 @@ describe('ChatService batch routing', () => {
           headers: { 'content-type': 'application/json' },
         })
       }
-      return new Response(
-        'data: {"type":"response.output_text.delta","delta":"Title"}\n\ndata: [DONE]\n\n',
-        {
-          status: 200,
-          headers: { 'content-type': 'text/event-stream' },
-        },
-      )
+      return new Response('data: {"choices":[{"delta":{"content":"Title"}}]}\n\ndata: [DONE]\n\n', {
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' },
+      })
     })
     vi.stubGlobal('fetch', fetchMock)
     const provider = createProvider(undefined, 'opencode')
@@ -264,96 +261,27 @@ describe('ChatService batch routing', () => {
         provider,
         'muse-spark-1.2-contributor-free',
         [{ role: 'user', content: 'Name this conversation.' }],
-        AbortSignal.timeout(1_000),
+        AbortSignal.timeout(1_500),
       ),
     ).resolves.toBe('Title')
 
-    const responsesCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/responses'))
-    if (!responsesCall) throw new Error('OpenCode responses endpoint was not called.')
-    const body = JSON.parse((responsesCall[1] as RequestInit).body as string) as Record<
-      string,
-      unknown
-    >
+    const chatCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/chat/completions'))
+    if (!chatCall) throw new Error('OpenCode chat completions endpoint was not called.')
+    const body = JSON.parse((chatCall[1] as RequestInit).body as string) as Record<string, unknown>
+    expect(Object.keys(body).sort()).toEqual(['messages', 'model', 'stream', 'tools'])
     expect(body).toMatchObject({ stream: true })
     expect(body.tools).toEqual([
-      {
-        type: 'function',
-        name: 'bash',
-        description: 'Run a shell command',
-        parameters: {
-          type: 'object',
-          properties: { command: { type: 'string' } },
-          required: ['command'],
-          additionalProperties: false,
-        },
-        strict: false,
-      },
-      {
-        type: 'function',
-        name: 'edit',
-        description: 'Edit a file',
-        parameters: {
-          type: 'object',
-          properties: { path: { type: 'string' } },
-          required: ['path'],
-          additionalProperties: false,
-        },
-        strict: false,
-      },
-      {
-        type: 'function',
-        name: 'glob',
-        description: 'Find files by pattern',
-        parameters: {
-          type: 'object',
-          properties: { pattern: { type: 'string' } },
-          required: ['pattern'],
-          additionalProperties: false,
-        },
-        strict: false,
-      },
-      {
-        type: 'function',
-        name: 'grep',
-        description: 'Search file contents',
-        parameters: {
-          type: 'object',
-          properties: { pattern: { type: 'string' } },
-          required: ['pattern'],
-          additionalProperties: false,
-        },
-        strict: false,
-      },
-      {
-        type: 'function',
-        name: 'read',
-        description: 'Read a file',
-        parameters: {
-          type: 'object',
-          properties: { path: { type: 'string' } },
-          required: ['path'],
-          additionalProperties: false,
-        },
-        strict: false,
-      },
-      {
-        type: 'function',
-        name: 'write',
-        description: 'Write a file',
-        parameters: {
-          type: 'object',
-          properties: { path: { type: 'string' } },
-          required: ['path'],
-          additionalProperties: false,
-        },
-        strict: false,
-      },
+      { name: 'bash' },
+      { name: 'edit' },
+      { name: 'glob' },
+      { name: 'grep' },
+      { name: 'read' },
     ])
-    const headers = (responsesCall[1] as RequestInit).headers as Record<string, string>
-    expect(headers['User-Agent']).toBe('opencode/latest/2.0.29/cli')
-    expect(headers['x-api-key']).toBeUndefined()
-    expect(headers.Authorization).toBe('Bearer test-key')
-    expect(headers['x-opencode-session']).toMatch(/^ses_[0-9a-f]{12}[A-Za-z0-9]{14}$/)
+    const headers = (chatCall[1] as RequestInit).headers as Record<string, string>
+    expect(headers).toEqual({
+      'User-Agent': 'opencode/latest/2.0.29/cli',
+      'x-opencode-session': expect.stringMatching(/^ses_[0-9a-f]{12}[A-Za-z0-9]{14}$/),
+    })
   })
 
   it('continues a saved batch after application restart and writes its result to storage', async () => {

@@ -33,7 +33,6 @@ import {
   buildOpencodeHeaders,
   getOpencodeClientVersion,
   OPENCODE_CHAT_TOOLS,
-  OPENCODE_TOOLS,
   opencodeSessionId as buildOpencodeSessionId,
 } from '../providers/opencode/opencode.protocol'
 import type StorageService from '../persistence/storage.service'
@@ -539,54 +538,18 @@ export default class ChatService {
       return
     }
     if (provider.id === 'opencode') {
-      const isFreeTier = !apiKey || apiKey === 'public' || modelId.endsWith('-free')
-      if (isFreeTier) {
-        await this.streamOpenAiCompatibleChat(
-          provider,
-          apiKey,
-          modelId,
-          messages,
-          reasoningEffort,
-          signal,
-          requestId,
-          emit,
-          batchContext.conversationId,
-        )
-        return
-      }
-      try {
-        await this.streamOpenAiCompatibleResponses(
-          provider,
-          apiKey,
-          modelId,
-          messages,
-          reasoningEffort,
-          signal,
-          requestId,
-          emit,
-          batchContext.conversationId,
-        )
-        return
-      } catch (error) {
-        if (signal.aborted) throw error
-        this.logger.warn(
-          'ChatService',
-          `OpenCode responses failed for ${modelId}, trying chat completions.`,
-          error,
-        )
-        await this.streamOpenAiCompatibleChat(
-          provider,
-          apiKey,
-          modelId,
-          messages,
-          reasoningEffort,
-          signal,
-          requestId,
-          emit,
-          batchContext.conversationId,
-        )
-        return
-      }
+      await this.streamOpenAiCompatibleChat(
+        provider,
+        apiKey,
+        modelId,
+        messages,
+        reasoningEffort,
+        signal,
+        requestId,
+        emit,
+        batchContext.conversationId,
+      )
+      return
     }
     const key = this.compatibleCacheKey(provider.id, modelId)
     const preferred = this.compatibleEndpointCache.get(key)
@@ -684,21 +647,25 @@ export default class ChatService {
     emit: Emit,
     conversationId?: string | undefined,
   ): Promise<void> {
-    const reasoningParameters = buildReasoningParameters(modelId, reasoningEffort, {
-      id: provider.id,
-      name: provider.name,
-      baseUrl: provider.baseUrl,
-    })
-    const outgoingMessages =
-      provider.id === 'opencode' ? applyOpencodeSessionPolicy(messages) : messages
-    const body: Record<string, unknown> = {
-      model: modelId,
-      messages: outgoingMessages,
-      stream: true,
-      stream_options: { include_usage: true },
-      ...(reasoningParameters ?? {}),
-      ...(provider.id === 'opencode' ? { tools: [...OPENCODE_CHAT_TOOLS] } : {}),
-    }
+    const isOpencode = provider.id === 'opencode'
+    const body: Record<string, unknown> = isOpencode
+      ? {
+          model: modelId,
+          messages: applyOpencodeSessionPolicy(messages),
+          tools: OPENCODE_CHAT_TOOLS,
+          stream: true,
+        }
+      : {
+          model: modelId,
+          messages,
+          stream: true,
+          stream_options: { include_usage: true },
+          ...(buildReasoningParameters(modelId, reasoningEffort, {
+            id: provider.id,
+            name: provider.name,
+            baseUrl: provider.baseUrl,
+          }) ?? {}),
+        }
     const endpoint = `${normalizeOpenAiBaseUrl(provider.baseUrl)}/chat/completions`
     const fetcher =
       provider.fetchType === 'bun' || provider.id === 'opencode' ? bunFetch : httpFetch
@@ -711,12 +678,12 @@ export default class ChatService {
         signal,
       })
     let response = await sendRequest()
-    if (!response.ok && (response.status === 400 || response.status === 422)) {
+    if (!isOpencode && !response.ok && (response.status === 400 || response.status === 422)) {
       await response.body?.cancel()
       delete body.stream_options
       response = await sendRequest()
     }
-    if (!response.ok && (response.status === 400 || response.status === 422)) {
+    if (!isOpencode && !response.ok && (response.status === 400 || response.status === 422)) {
       await response.body?.cancel()
       stripReasoningParameters(body)
       response = await sendRequest()
@@ -737,16 +704,7 @@ export default class ChatService {
     emit: Emit,
     conversationId?: string | undefined,
   ): Promise<void> {
-    const outgoingMessages =
-      provider.id === 'opencode' ? applyOpencodeSessionPolicy(messages) : messages
-    const body = buildResponsesRequest(outgoingMessages, modelId, reasoningEffort, true)
-    if (provider.id === 'opencode') {
-      body.tools = [...OPENCODE_TOOLS]
-      // The Zen Responses API rejects `reasoning.effort: 'off'`; quick-model and
-      // thinking-off calls omit reasoning entirely, matching the working payloads.
-      const reasoning = body.reasoning as { effort?: unknown } | undefined
-      if (reasoning?.effort === 'off') delete body.reasoning
-    }
+    const body = buildResponsesRequest(messages, modelId, reasoningEffort, true)
     const endpoint = `${normalizeOpenAiBaseUrl(provider.baseUrl)}/responses`
     const fetcher =
       provider.fetchType === 'bun' || provider.id === 'opencode' ? bunFetch : httpFetch
@@ -1226,7 +1184,7 @@ export default class ChatService {
     return tryChatFirst()
   }
 
-  /** Collects OpenCode quick-model output, trying Responses first and falling back to chat. */
+  /** Collects OpenCode quick-model output from the minimal chat-completions endpoint. */
   private async completeOpenAiCompatibleStream(
     provider: CompatibleProvider,
     modelId: string,
@@ -1235,61 +1193,22 @@ export default class ChatService {
     conversationId?: string | undefined,
   ): Promise<string> {
     const { apiKey } = this.providers.resolve({ providerId: provider.id, modelId })
-    /** Collects streamed content through one transport, returning empty text on empty streams. */
-    const collectThrough = async (transport: 'responses' | 'chat'): Promise<string> => {
-      let content = ''
-      if (transport === 'responses') {
-        await this.streamOpenAiCompatibleResponses(
-          provider,
-          apiKey,
-          modelId,
-          messages,
-          UTILITY_REASONING_EFFORT,
-          signal,
-          'quick-opencode',
-          (event) => {
-            if (event.type === 'content') content += event.delta
-          },
-          conversationId,
-        )
-      } else {
-        await this.streamOpenAiCompatibleChat(
-          provider,
-          apiKey,
-          modelId,
-          messages,
-          UTILITY_REASONING_EFFORT,
-          signal,
-          'quick-opencode',
-          (event) => {
-            if (event.type === 'content') content += event.delta
-          },
-          conversationId,
-        )
-      }
-      return content
-    }
-    const isFreeTier = !apiKey || apiKey === 'public' || modelId.endsWith('-free')
-    if (isFreeTier) {
-      const content = await collectThrough('chat')
-      if (!content) throw new Error('Quick Model returned no text.')
-      return content
-    }
-    try {
-      const content = await collectThrough('responses')
-      if (content) return content
-      throw new Error('Quick Model returned no text.')
-    } catch (error) {
-      if (signal.aborted) throw error
-      this.logger.warn(
-        'ChatService',
-        `OpenCode responses quick call failed for ${modelId}, trying chat completions.`,
-        error,
-      )
-      const content = await collectThrough('chat')
-      if (!content) throw new Error('Quick Model returned no text.')
-      return content
-    }
+    let content = ''
+    await this.streamOpenAiCompatibleChat(
+      provider,
+      apiKey,
+      modelId,
+      messages,
+      UTILITY_REASONING_EFFORT,
+      signal,
+      'quick-opencode',
+      (event) => {
+        if (event.type === 'content') content += event.delta
+      },
+      conversationId,
+    )
+    if (!content) throw new Error('Quick Model returned no text.')
+    return content
   }
 
   /** Completes one internal Quick Model request through its configured batch endpoint. */
@@ -1323,20 +1242,27 @@ export default class ChatService {
     conversationId?: string | undefined,
   ): Promise<string> {
     const { apiKey } = this.providers.resolve({ providerId: provider.id, modelId })
-    const reasoningParameters = buildReasoningParameters(modelId, UTILITY_REASONING_EFFORT, {
-      id: provider.id,
-      name: provider.name,
-      baseUrl: provider.baseUrl,
-    })
-    const outgoingMessages =
-      provider.id === 'opencode' ? applyOpencodeSessionPolicy(messages) : messages
-    const body: Record<string, unknown> = {
-      model: modelId,
-      messages: outgoingMessages,
-      stream: false,
-      ...(reasoningParameters ?? {}),
-      ...(provider.id === 'opencode' ? { tools: [...OPENCODE_CHAT_TOOLS] } : {}),
-    }
+    const isOpencode = provider.id === 'opencode'
+    const reasoningParameters = isOpencode
+      ? undefined
+      : buildReasoningParameters(modelId, UTILITY_REASONING_EFFORT, {
+          id: provider.id,
+          name: provider.name,
+          baseUrl: provider.baseUrl,
+        })
+    const body: Record<string, unknown> = isOpencode
+      ? {
+          model: modelId,
+          messages: applyOpencodeSessionPolicy(messages),
+          tools: OPENCODE_CHAT_TOOLS,
+          stream: false,
+        }
+      : {
+          model: modelId,
+          messages,
+          stream: false,
+          ...(reasoningParameters ?? {}),
+        }
     const endpoint = `${normalizeOpenAiBaseUrl(provider.baseUrl)}/chat/completions`
     const fetcher =
       provider.fetchType === 'bun' || provider.id === 'opencode' ? bunFetch : httpFetch
@@ -1350,6 +1276,7 @@ export default class ChatService {
       })
     let response = await sendRequest()
     if (
+      !isOpencode &&
       !response.ok &&
       reasoningParameters &&
       (response.status === 400 || response.status === 422)
@@ -1376,14 +1303,7 @@ export default class ChatService {
     conversationId?: string | undefined,
   ): Promise<string> {
     const { apiKey } = this.providers.resolve({ providerId: provider.id, modelId })
-    const outgoingMessages =
-      provider.id === 'opencode' ? applyOpencodeSessionPolicy(messages) : messages
-    const body = buildResponsesRequest(outgoingMessages, modelId, UTILITY_REASONING_EFFORT, false)
-    if (provider.id === 'opencode') {
-      body.tools = [...OPENCODE_TOOLS]
-      const reasoning = body.reasoning as { effort?: unknown } | undefined
-      if (reasoning?.effort === 'off') delete body.reasoning
-    }
+    const body = buildResponsesRequest(messages, modelId, UTILITY_REASONING_EFFORT, false)
     const endpoint = `${normalizeOpenAiBaseUrl(provider.baseUrl)}/responses`
     const fetcher =
       provider.fetchType === 'bun' || provider.id === 'opencode' ? bunFetch : httpFetch
@@ -1699,12 +1619,7 @@ export default class ChatService {
       }
     }
     const version = await getOpencodeClientVersion()
-    return buildOpencodeHeaders({
-      version,
-      apiKey,
-      conversationId,
-      customHeaders: provider.customHeaders,
-    })
+    return buildOpencodeHeaders({ version, conversationId })
   }
 
   /** Creates the ChatGPT backend headers used by Responses API and upload requests. */

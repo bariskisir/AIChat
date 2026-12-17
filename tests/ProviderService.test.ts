@@ -73,9 +73,11 @@ describe('ProviderRegistry', () => {
       .mock.calls.find(([url]) => url === 'https://opencode.ai/inference/v1/models')
     expect(modelsCall).toBeDefined()
     const modelsHeaders = (modelsCall?.[1] as RequestInit)?.headers as Record<string, string>
-    expect(modelsHeaders.Authorization).toBe('Bearer public')
-    expect(modelsHeaders['x-api-key']).toBe('public')
+    expect(Object.keys(modelsHeaders).sort()).toEqual(['User-Agent', 'x-opencode-session'])
+    expect(modelsHeaders.Authorization).toBeUndefined()
+    expect(modelsHeaders['x-api-key']).toBeUndefined()
     expect(modelsHeaders['User-Agent']).toMatch(/^opencode\/.+/)
+    expect(modelsHeaders['x-opencode-session']).toMatch(/^ses_[0-9a-f]{12}[A-Za-z0-9]{14}$/)
     expect(opencode).toMatchObject({ enabled: true, hasApiKey: true, modelCount: 3 })
     expect(registry.getEditorData('opencode')).toMatchObject({
       apiKey: 'public',

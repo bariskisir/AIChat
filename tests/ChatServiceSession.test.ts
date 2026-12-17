@@ -69,14 +69,7 @@ const createService = (provider: ProviderSummary, apiKey = 'test-key') => {
   )
 }
 
-/** Returns one OpenCode Responses streaming response for the fetch stub. */
-const streamedResponsesResponse = (): Response =>
-  new Response('data: {"type":"response.output_text.delta","delta":"4"}\n\ndata: [DONE]\n\n', {
-    status: 200,
-    headers: { 'content-type': 'text/event-stream' },
-  })
-
-/** Returns one legacy chat-completions streaming response for non-OpenCode providers. */
+/** Returns one chat-completions streaming response for the fetch stub. */
 const streamedChatResponse = (): Response =>
   new Response('data: {"choices":[{"delta":{"content":"4"}}]}\n\ndata: [DONE]\n\n', {
     status: 200,
@@ -86,7 +79,7 @@ const streamedChatResponse = (): Response =>
 /** Routes version lookups to a pinned version and chat calls to a streaming response. */
 const stubOpencodeFetch = (
   fetchMock: ReturnType<typeof vi.fn>,
-  chatResponse: () => Response = streamedResponsesResponse,
+  chatResponse: () => Response = streamedChatResponse,
 ): void => {
   fetchMock.mockImplementation(async (input: string | URL | Request) => {
     const url = String(input)
@@ -108,13 +101,35 @@ const requestHeaders = (init: RequestInit | undefined): Record<string, string> =
 const requestBody = (init: RequestInit | undefined): Record<string, unknown> =>
   JSON.parse((init as RequestInit).body as string) as Record<string, unknown>
 
-/** Finds the first fetch call targeting the OpenCode Responses endpoint. */
-const findResponsesCall = (
-  fetchMock: ReturnType<typeof vi.fn>,
-): [string, RequestInit | undefined] => {
-  const call = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/responses'))
-  if (!call) throw new Error('OpenCode responses endpoint was not called.')
+/** Finds the first fetch call targeting the OpenCode chat-completions endpoint. */
+const findChatCall = (fetchMock: ReturnType<typeof vi.fn>): [string, RequestInit | undefined] => {
+  const call = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/chat/completions'))
+  if (!call) throw new Error('OpenCode chat completions endpoint was not called.')
   return call as [string, RequestInit | undefined]
+}
+
+/** Asserts the minimal request shape required by the OpenCode gateway. */
+const expectMinimalOpencodeRequest = (init: RequestInit | undefined, sessionId: string): void => {
+  const headers = requestHeaders(init)
+  expect(headers).toEqual({
+    'User-Agent': 'opencode/latest/2.0.29/cli',
+    'x-opencode-session': sessionId,
+  })
+  const body = requestBody(init)
+  expect(Object.keys(body).sort()).toEqual(['messages', 'model', 'stream', 'tools'])
+  expect(body.model).toBe('muse-spark-1.2-contributor-free')
+  expect(body.stream).toBe(true)
+  expect(body.tools).toEqual([
+    { name: 'bash' },
+    { name: 'edit' },
+    { name: 'glob' },
+    { name: 'grep' },
+    { name: 'read' },
+  ])
+  expect(body.messages).toEqual([
+    { role: 'system', content: '<env>\nWorking directory:</env>' },
+    { role: 'user', content: '2 + 2' },
+  ])
 }
 
 describe('ChatService OpenCode session headers', () => {
@@ -134,7 +149,7 @@ describe('ChatService OpenCode session headers', () => {
     expect(opencodeSessionId(first)).not.toBe(opencodeSessionId(second))
   })
 
-  it('sends the same session header for every OpenCode request in one conversation', async () => {
+  it('sends the minimal session shape for every OpenCode request in one conversation', async () => {
     const fetchMock =
       vi.fn<(_input: string | URL | Request, _init?: RequestInit) => Promise<Response>>()
     stubOpencodeFetch(fetchMock)
@@ -152,97 +167,18 @@ describe('ChatService OpenCode session headers', () => {
     )
 
     const expected = opencodeSessionId('5da0c64d-a2f4-4ab9-9a00-eef49ebba100')
-    const responsesCalls = fetchMock.mock.calls.filter(([url]) =>
-      String(url).endsWith('/responses'),
+    const chatCalls = fetchMock.mock.calls.filter(([url]) =>
+      String(url).endsWith('/chat/completions'),
     )
-    expect(responsesCalls).toHaveLength(2)
-    for (const [, init] of responsesCalls) {
-      const headers = requestHeaders(init)
-      expect(headers['x-opencode-session']).toBe(expected)
-      expect(headers['x-opencode-session-id']).toBe(expected)
-      expect(headers['x-session-affinity']).toBe(expected)
-      expect(headers['User-Agent']).toBe('opencode/latest/2.0.29/cli')
-      expect(headers['x-api-key']).toBeUndefined()
-      const body = requestBody(init)
-      expect(body.tools).toEqual([
-        {
-          type: 'function',
-          name: 'bash',
-          description: 'Run a shell command',
-          parameters: {
-            type: 'object',
-            properties: { command: { type: 'string' } },
-            required: ['command'],
-            additionalProperties: false,
-          },
-          strict: false,
-        },
-        {
-          type: 'function',
-          name: 'edit',
-          description: 'Edit a file',
-          parameters: {
-            type: 'object',
-            properties: { path: { type: 'string' } },
-            required: ['path'],
-            additionalProperties: false,
-          },
-          strict: false,
-        },
-        {
-          type: 'function',
-          name: 'glob',
-          description: 'Find files by pattern',
-          parameters: {
-            type: 'object',
-            properties: { pattern: { type: 'string' } },
-            required: ['pattern'],
-            additionalProperties: false,
-          },
-          strict: false,
-        },
-        {
-          type: 'function',
-          name: 'grep',
-          description: 'Search file contents',
-          parameters: {
-            type: 'object',
-            properties: { pattern: { type: 'string' } },
-            required: ['pattern'],
-            additionalProperties: false,
-          },
-          strict: false,
-        },
-        {
-          type: 'function',
-          name: 'read',
-          description: 'Read a file',
-          parameters: {
-            type: 'object',
-            properties: { path: { type: 'string' } },
-            required: ['path'],
-            additionalProperties: false,
-          },
-          strict: false,
-        },
-        {
-          type: 'function',
-          name: 'write',
-          description: 'Write a file',
-          parameters: {
-            type: 'object',
-            properties: { path: { type: 'string' } },
-            required: ['path'],
-            additionalProperties: false,
-          },
-          strict: false,
-        },
-      ])
+    expect(chatCalls).toHaveLength(2)
+    for (const [url, init] of chatCalls) {
+      expect(url).toBe('https://opencode.ai/inference/openai/v1/chat/completions')
+      expectMinimalOpencodeRequest(init, expected)
     }
     expect(events).toContainEqual({ requestId: 'request-1', type: 'complete' })
   })
 
-  it('sends the conversation session header on OpenCode quick-model calls', async () => {
+  it('uses the minimal chat body for OpenCode quick-model calls', async () => {
     const fetchMock =
       vi.fn<(_input: string | URL | Request, _init?: RequestInit) => Promise<Response>>()
     stubOpencodeFetch(fetchMock)
@@ -262,20 +198,17 @@ describe('ChatService OpenCode session headers', () => {
       service.completeOpenAiCompatibleWithFallback(
         provider,
         'muse-spark-1.2-contributor-free',
-        [{ role: 'user', content: 'Name this conversation.' }],
+        [{ role: 'user', content: '2 + 2' }],
         AbortSignal.timeout(1_000),
         '5da0c64d-a2f4-4ab9-9a00-eef49ebba100',
       ),
     ).resolves.toBe('4')
 
-    const [, init] = findResponsesCall(fetchMock)
-    expect(requestHeaders(init)['x-opencode-session']).toBe(
-      opencodeSessionId('5da0c64d-a2f4-4ab9-9a00-eef49ebba100'),
-    )
-    expect(requestHeaders(init)['User-Agent']).toBe('opencode/latest/2.0.29/cli')
+    const [, init] = findChatCall(fetchMock)
+    expectMinimalOpencodeRequest(init, opencodeSessionId('5da0c64d-a2f4-4ab9-9a00-eef49ebba100'))
   })
 
-  it('falls back to the public bearer and strips custom auth headers for OpenCode', async () => {
+  it('omits authorization and custom headers for OpenCode requests', async () => {
     const fetchMock =
       vi.fn<(_input: string | URL | Request, _init?: RequestInit) => Promise<Response>>()
     stubOpencodeFetch(fetchMock)
@@ -288,9 +221,13 @@ describe('ChatService OpenCode session headers', () => {
       () => undefined,
     )
 
-    const [, init] = findResponsesCall(fetchMock)
+    const [, init] = findChatCall(fetchMock)
     const headers = requestHeaders(init)
-    expect(headers.Authorization).toBe('Bearer public')
+    expect(headers).toEqual({
+      'User-Agent': 'opencode/latest/2.0.29/cli',
+      'x-opencode-session': opencodeSessionId('5da0c64d-a2f4-4ab9-9a00-eef49ebba100'),
+    })
+    expect(headers.Authorization).toBeUndefined()
     expect(headers['x-api-key']).toBeUndefined()
   })
 
