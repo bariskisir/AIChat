@@ -44,6 +44,11 @@ import {
   MAX_PASTED_TEXT_CHARACTERS,
   shouldAttachPastedText,
 } from '@renderer/utils/largeText'
+import {
+  finalizeStreamGenerationDuration,
+  recordStreamTokenTiming,
+  type StreamTiming,
+} from '@renderer/utils/tokenSpeed'
 import MessageBubble from './MessageBubble'
 import ModelSelect, { modelReferenceKey } from './ModelSelect'
 import ReasoningControl from './ReasoningControl'
@@ -58,6 +63,7 @@ const COMPOSER_MAX_HEIGHT = 176
 interface ActiveRequest {
   messageId: string
   conversationId: string
+  imageGeneration?: boolean | undefined
 }
 
 const createMessage = (
@@ -77,10 +83,24 @@ const toModelReference = (model: ModelReference): ModelReference => ({
   modelId: model.modelId,
 })
 
-const freezeDuration = (item: ChatMessage): ChatMessage => {
-  if (item.durationMs !== undefined) return item
-  const start = item.reasoningStartedAt ?? Date.parse(item.createdAt)
-  return { ...item, durationMs: Math.max(0, Date.now() - start) }
+const freezeDuration = (item: ChatMessage, generationDurationMs?: number): ChatMessage => {
+  const nextGenerationDurationMs = item.generationDurationMs ?? generationDurationMs
+  const nextDurationMs =
+    item.durationMs ??
+    Math.max(0, Date.now() - (item.reasoningStartedAt ?? Date.parse(item.createdAt)))
+  if (
+    item.durationMs === nextDurationMs &&
+    item.generationDurationMs === nextGenerationDurationMs
+  ) {
+    return item
+  }
+  return {
+    ...item,
+    durationMs: nextDurationMs,
+    ...(nextGenerationDurationMs !== undefined
+      ? { generationDurationMs: nextGenerationDurationMs }
+      : {}),
+  }
 }
 
 interface ChatWorkspaceProps {
@@ -96,6 +116,7 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
   const { t } = useTranslation()
   const conversationRef = useRef<Conversation | null>(currentConversation)
   const activeRequests = useRef(new Map<string, ActiveRequest>())
+  const streamTimingsRef = useRef(new Map<string, StreamTiming>())
   const backgroundChainsRef = useRef(new Map<string, Promise<void>>())
   const backgroundSaveTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const backgroundLoadsRef = useRef(new Map<string, Promise<Conversation | null>>())
@@ -332,6 +353,7 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
       conversation: Conversation,
       event: ChatStreamEvent,
       messageId: string,
+      generationDurationMs?: number,
     ): Conversation => {
       const mapMessage = (transform: (message: ChatMessage) => ChatMessage): Conversation => ({
         ...conversation,
@@ -364,7 +386,9 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
               messages: conversation.messages.filter((item) => item.id !== messageId),
             }
           }
-          return mapMessage((item) => freezeDuration({ ...item, status: 'complete' as const }))
+          return mapMessage((item) =>
+            freezeDuration({ ...item, status: 'complete' as const }, generationDurationMs),
+          )
         }
         case 'error':
           return mapMessage((item) =>
@@ -411,6 +435,7 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
       conversationId: string,
       event: ChatStreamEvent,
       messageId: string,
+      generationDurationMs?: number,
     ): void => {
       const chains = backgroundChainsRef.current
       const chain = (chains.get(conversationId) ?? Promise.resolve()).then(async () => {
@@ -428,7 +453,7 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
           loaded = fromDisk
         }
         const next = {
-          ...applyEventToConversation(loaded, event, messageId),
+          ...applyEventToConversation(loaded, event, messageId, generationDurationMs),
           updatedAt: new Date().toISOString(),
         }
         rememberInFlightConversation(next)
@@ -523,7 +548,7 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
         }
         return
       }
-      const resumedBatch =
+      const resumedBatch: ActiveRequest | undefined =
         'assistantMessageId' in event && event.conversationId && event.assistantMessageId
           ? { conversationId: event.conversationId, messageId: event.assistantMessageId }
           : undefined
@@ -532,13 +557,35 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
       if (event.type === 'status') {
         return
       }
+      if (
+        !active.imageGeneration &&
+        ((event.type === 'content' && !event.replace && event.delta.length > 0) ||
+          (event.type === 'reasoning' && event.delta.length > 0))
+      ) {
+        const timings = streamTimingsRef.current
+        timings.set(
+          active.messageId,
+          recordStreamTokenTiming(timings.get(active.messageId), performance.now()),
+        )
+      }
+      let generationDurationMs: number | undefined
       if (event.type === 'complete' || event.type === 'error') {
         flushPendingDeltas()
         activeRequests.current.delete(event.requestId)
         syncConversationGeneratingState(active.conversationId)
+        const timing = streamTimingsRef.current.get(active.messageId)
+        streamTimingsRef.current.delete(active.messageId)
+        if (event.type === 'complete') {
+          generationDurationMs = finalizeStreamGenerationDuration(timing)
+        }
       }
       if (conversationRef.current?.id !== active.conversationId) {
-        applyToBackgroundConversation(active.conversationId, event, active.messageId)
+        applyToBackgroundConversation(
+          active.conversationId,
+          event,
+          active.messageId,
+          generationDurationMs,
+        )
         return
       }
       if (event.type === 'searchProgress') {
@@ -570,7 +617,7 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
             ...conversation,
             messages: conversation.messages.map((item) =>
               item.id === active.messageId
-                ? freezeDuration({ ...item, status: 'complete' as const })
+                ? freezeDuration({ ...item, status: 'complete' as const }, generationDurationMs)
                 : item,
             ),
           }
@@ -770,6 +817,7 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
     activeRequests.current.set(requestId, {
       messageId: assistant.id,
       conversationId: conversation.id,
+      imageGeneration: useImageGeneration,
     })
     appStore.setConversationGenerating(conversation.id, true)
     const request: ChatRequest = {
@@ -786,6 +834,7 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
     void window.app.startChat(request).catch((error: unknown) => {
       logger.error('Chat request could not be started.', error)
       activeRequests.current.delete(requestId)
+      streamTimingsRef.current.delete(assistant.id)
       syncConversationGeneratingState(conversation.id)
       updateMessage(assistant.id, (item) =>
         freezeDuration({
@@ -822,8 +871,16 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
   }
 
   const stopAll = useCallback(async (): Promise<void> => {
+    flushPendingDeltas()
     const entries = [...activeRequests.current.entries()]
     activeRequests.current.clear()
+    const generationDurations = new Map(
+      entries.map(([, active]) => {
+        const timing = streamTimingsRef.current.get(active.messageId)
+        streamTimingsRef.current.delete(active.messageId)
+        return [active.messageId, finalizeStreamGenerationDuration(timing)] as const
+      }),
+    )
     const conversationIds = [...new Set(entries.map(([, active]) => active.conversationId))]
     conversationIds.forEach(syncConversationGeneratingState)
     await Promise.all(entries.map(([requestId]) => window.app.stopChat(requestId)))
@@ -831,11 +888,14 @@ const ChatWorkspace = ({ expanded, onToggleExpanded }: ChatWorkspaceProps): Reac
       ...conversation,
       messages: conversation.messages.map((item) =>
         entries.some(([, active]) => active.messageId === item.id)
-          ? freezeDuration({ ...item, status: 'stopped' as const })
+          ? freezeDuration(
+              { ...item, status: 'stopped' as const },
+              generationDurations.get(item.id),
+            )
           : item,
       ),
     }))
-  }, [syncConversationGeneratingState, updateConversation])
+  }, [flushPendingDeltas, syncConversationGeneratingState, updateConversation])
 
   useEffect(() => {
     const workspace = workspaceRef.current

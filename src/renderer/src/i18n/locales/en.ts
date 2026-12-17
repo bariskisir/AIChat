@@ -187,6 +187,8 @@ const en = {
     outputTokens: '{{count}} output',
     totalTokens: '{{count}} total',
     estimatedTokens: '≈ {{count}} tokens',
+    tokensPerSecond: '{{rate}} tok/s',
+    estimatedTokensPerSecond: '≈ {{rate}} tok/s',
     searchResultsFound: '{{count}} search result(s)',
   },
   codeBlock: {

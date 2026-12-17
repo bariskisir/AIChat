@@ -188,6 +188,8 @@ const ja = {
     totalTokens: '合計 {{count}}',
     outputTokens: '{{count}} 出力',
     estimatedTokens: '約 {{count}} トークン',
+    tokensPerSecond: '{{rate}} トークン/秒',
+    estimatedTokensPerSecond: '約 {{rate}} トークン/秒',
     searchResultsFound: '{{count}} 件の検索結果',
   },
   codeBlock: {

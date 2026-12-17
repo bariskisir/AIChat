@@ -35,6 +35,18 @@ export const readTokenCount = (
   return null
 }
 
+/** Reads a positive Ollama-compatible `eval_duration` (nanoseconds) as integer milliseconds. */
+const readEvalDurationMs = (
+  payload: Record<string, unknown>,
+  nested: Record<string, unknown>,
+): number | undefined => {
+  const nanoseconds =
+    readTokenCount(nested, 'eval_duration') ?? readTokenCount(payload, 'eval_duration')
+  if (nanoseconds === null || nanoseconds <= 0) return undefined
+  const milliseconds = Math.round(nanoseconds / 1_000_000)
+  return milliseconds > 0 ? milliseconds : undefined
+}
+
 /** Normalizes OpenAI-compatible and Ollama-compatible streamed token usage payloads. */
 export const parseTokenUsage = (payload: Record<string, unknown>): TokenUsage | null => {
   const nested =
@@ -54,10 +66,12 @@ export const parseTokenUsage = (payload: Record<string, unknown>): TokenUsage | 
     ) ?? 0
   const reportedTotal = readTokenCount(nested, 'total_tokens', 'totalTokens')
   if (reportedTotal === null && promptTokens === 0 && completionTokens === 0) return null
+  const evalDurationMs = readEvalDurationMs(payload, nested)
   return {
     promptTokens,
     completionTokens,
     totalTokens: reportedTotal ?? promptTokens + completionTokens,
+    ...(evalDurationMs !== undefined ? { evalDurationMs } : {}),
   }
 }
 

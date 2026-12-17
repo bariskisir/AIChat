@@ -188,6 +188,8 @@ const pt = {
     totalTokens: '{{count}} no total',
     outputTokens: '{{count}} saída',
     estimatedTokens: '≈ {{count}} tokens',
+    tokensPerSecond: '{{rate}} tok/s',
+    estimatedTokensPerSecond: '≈ {{rate}} tok/s',
     searchResultsFound: '{{count}} resultados de pesquisa',
   },
   codeBlock: {

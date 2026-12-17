@@ -188,6 +188,8 @@ const ko = {
     totalTokens: '총 {{count}}개',
     outputTokens: '{{count}} 출력',
     estimatedTokens: '약 {{count}} 토큰',
+    tokensPerSecond: '{{rate}} 토큰/초',
+    estimatedTokensPerSecond: '약 {{rate}} 토큰/초',
     searchResultsFound: '검색 결과 {{count}}개',
   },
   codeBlock: {

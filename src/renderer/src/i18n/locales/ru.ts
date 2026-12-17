@@ -188,6 +188,8 @@ const ru = {
     totalTokens: '{{count}} всего',
     outputTokens: '{{count}} выход',
     estimatedTokens: '≈ {{count}} токенов',
+    tokensPerSecond: '{{rate}} ток/с',
+    estimatedTokensPerSecond: '≈ {{rate}} ток/с',
     searchResultsFound: 'Результатов поиска: {{count}}',
   },
   codeBlock: {

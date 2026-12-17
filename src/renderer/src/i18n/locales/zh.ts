@@ -186,6 +186,8 @@ const zh = {
     totalTokens: '共 {{count}} 个',
     outputTokens: '{{count}} 输出',
     estimatedTokens: '≈ {{count}} 个令牌',
+    tokensPerSecond: '{{rate}} 令牌/秒',
+    estimatedTokensPerSecond: '≈ {{rate}} 令牌/秒',
     searchResultsFound: '{{count}} 条搜索结果',
   },
   codeBlock: {

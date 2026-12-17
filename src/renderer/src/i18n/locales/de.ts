@@ -189,6 +189,8 @@ const de = {
     totalTokens: '{{count}} gesamt',
     outputTokens: '{{count}} Ausgabe',
     estimatedTokens: '≈ {{count}} Token',
+    tokensPerSecond: '{{rate}} Token/s',
+    estimatedTokensPerSecond: '≈ {{rate}} Token/s',
     searchResultsFound: '{{count}} Suchergebnisse',
   },
   codeBlock: {

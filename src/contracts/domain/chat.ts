@@ -25,6 +25,7 @@ export interface ChatMessage {
   tokenCount?: number | undefined
   reasoningStartedAt?: number | undefined
   durationMs?: number | undefined
+  generationDurationMs?: number | undefined
   createdAt: string
   status: 'complete' | 'streaming' | 'stopped' | 'error'
   error?: string | undefined
@@ -43,6 +44,7 @@ export interface TokenUsage {
   promptTokens: number
   completionTokens: number
   totalTokens: number
+  evalDurationMs?: number | undefined
 }
 
 /** Tracks one in-progress or completed web-search query attached to an assistant message. */

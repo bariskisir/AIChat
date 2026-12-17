@@ -3,7 +3,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { createProviderError, readReasoningDelta } from '@main/chat/chat.errors'
+import { createProviderError, parseTokenUsage, readReasoningDelta } from '@main/chat/chat.errors'
 import { MAX_CHAT_ERROR_LENGTH } from '@shared/index'
 
 describe('createProviderError', () => {
@@ -68,5 +68,34 @@ describe('readReasoningDelta', () => {
   it('returns an empty string when no reasoning field matches', () => {
     expect(readReasoningDelta({ content: 'answer' })).toBe('')
     expect(readReasoningDelta({})).toBe('')
+  })
+})
+
+describe('parseTokenUsage', () => {
+  it('omits evalDurationMs for standard OpenAI-compatible payloads', () => {
+    expect(
+      parseTokenUsage({ usage: { prompt_tokens: 12, completion_tokens: 34, total_tokens: 46 } }),
+    ).toEqual({ promptTokens: 12, completionTokens: 34, totalTokens: 46 })
+  })
+
+  it('converts Ollama eval_duration nanoseconds into rounded milliseconds', () => {
+    expect(
+      parseTokenUsage({ prompt_eval_count: 8, eval_count: 18, eval_duration: 52_479_709 }),
+    ).toEqual({ promptTokens: 8, completionTokens: 18, totalTokens: 26, evalDurationMs: 52 })
+  })
+
+  it('reads top-level eval_duration alongside nested usage and ignores sub-millisecond values', () => {
+    expect(
+      parseTokenUsage({
+        usage: { prompt_tokens: 4, completion_tokens: 20, total_tokens: 24 },
+        eval_duration: 250_000_000,
+      }),
+    ).toEqual({ promptTokens: 4, completionTokens: 20, totalTokens: 24, evalDurationMs: 250 })
+
+    expect(parseTokenUsage({ eval_count: 1, eval_duration: 400_000 })).toEqual({
+      promptTokens: 0,
+      completionTokens: 1,
+      totalTokens: 1,
+    })
   })
 })

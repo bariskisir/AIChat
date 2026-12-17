@@ -231,7 +231,10 @@ const MessageBubble = ({
             <span className={styles.cursor}>●</span>
           ) : null}
         </div>
-        {assistant && message.usage ? (
+        {assistant &&
+        (message.usage ||
+          ((message.status === 'complete' || message.status === 'stopped') &&
+            (message.content || message.reasoning))) ? (
           <TokenUsageCard usage={message.usage} message={message} />
         ) : !assistant && userTokenCount > 0 ? (
           <div className={styles.usage}>

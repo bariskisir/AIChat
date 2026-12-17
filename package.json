@@ -1,6 +1,6 @@
 {
   "name": "ai-chat",
-  "version": "3.14.1",
+  "version": "3.15.0",
   "description": "Simple multi-provider AI chat desktop application",
   "main": "./out/main/index.js",
   "author": "bariskisir",

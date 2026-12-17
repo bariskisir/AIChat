@@ -43,6 +43,7 @@
     "src/renderer/src/utils/modelSearch.ts",
     "src/renderer/src/utils/modelLogos.ts",
     "src/renderer/src/utils/selection.ts",
+    "src/renderer/src/utils/tokenSpeed.ts",
 
     "src/renderer/src/types/global.d.ts",
     "src/renderer/src/hooks/inputHistoryNavigation.ts",

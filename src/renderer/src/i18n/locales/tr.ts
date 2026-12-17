@@ -189,6 +189,8 @@ const tr = {
     totalTokens: '{{count}} toplam',
     outputTokens: '{{count}} çıktı',
     estimatedTokens: '≈ {{count}} token',
+    tokensPerSecond: '{{rate}} token/sn',
+    estimatedTokensPerSecond: '≈ {{rate}} token/sn',
     searchResultsFound: '{{count}} arama sonucu',
   },
   codeBlock: {

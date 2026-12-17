@@ -188,6 +188,8 @@ const fr = {
     totalTokens: '{{count}} au total',
     outputTokens: '{{count}} sortie',
     estimatedTokens: '≈ {{count}} jetons',
+    tokensPerSecond: '{{rate}} jetons/s',
+    estimatedTokensPerSecond: '≈ {{rate}} jetons/s',
     searchResultsFound: '{{count}} résultats de recherche',
   },
   codeBlock: {

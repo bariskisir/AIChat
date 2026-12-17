@@ -72,6 +72,34 @@ describe('StorageService', () => {
     expect(loaded.messages[0]?.reasoningStartedAt).toBe(reasoningStartedAt)
   })
 
+  it('persists generationDurationMs and usage evalDurationMs on completed replies', async () => {
+    const created = await storage.createConversation()
+    await storage.saveConversation({
+      ...created,
+      messages: [
+        {
+          id: '00000000-0000-4000-8000-000000000003',
+          role: 'assistant',
+          content: 'Done.',
+          durationMs: 2_400,
+          generationDurationMs: 1_500,
+          usage: {
+            promptTokens: 10,
+            completionTokens: 40,
+            totalTokens: 50,
+            evalDurationMs: 1_200,
+          },
+          createdAt: new Date().toISOString(),
+          status: 'complete',
+        },
+      ],
+    })
+
+    const loaded = await storage.getConversation(created.id)
+    expect(loaded.messages[0]?.generationDurationMs).toBe(1_500)
+    expect(loaded.messages[0]?.usage?.evalDurationMs).toBe(1_200)
+  })
+
   it('persists submitted batch jobs until their assistant result is written', async () => {
     const created = await storage.createConversation()
     const job = {

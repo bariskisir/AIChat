@@ -43,6 +43,7 @@ export const tokenUsageSchema = z.object({
   promptTokens: z.number().int().nonnegative(),
   completionTokens: z.number().int().nonnegative(),
   totalTokens: z.number().int().nonnegative(),
+  evalDurationMs: z.number().int().nonnegative().optional(),
 })
 
 export const searchQueryStatusSchema = z.object({
@@ -65,6 +66,7 @@ export const messageSchema = z.object({
   tokenCount: z.number().int().nonnegative().optional(),
   reasoningStartedAt: z.number().int().nonnegative().optional(),
   durationMs: z.number().int().nonnegative().optional(),
+  generationDurationMs: z.number().int().nonnegative().optional(),
   createdAt: z.iso.datetime(),
   status: z.enum(['complete', 'streaming', 'stopped', 'error']),
   error: z.string().max(MAX_CHAT_ERROR_LENGTH).optional(),

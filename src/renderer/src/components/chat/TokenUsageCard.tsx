@@ -1,10 +1,11 @@
-import { ArrowDown, ArrowUp, Clock } from 'lucide-react'
+import { ArrowDown, ArrowUp, Clock, Zap } from 'lucide-react'
 import type { ChatMessage, TokenUsage } from '@shared/index'
 import { useTranslation } from '@renderer/hooks/useTranslation'
+import { calculateTokensPerSecond, formatTokensPerSecond } from '@renderer/utils/tokenSpeed'
 import styles from './MessageBubble.module.css'
 
 interface TokenUsageCardProps {
-  usage: TokenUsage
+  usage?: TokenUsage | undefined
   message: ChatMessage
 }
 
@@ -16,8 +17,11 @@ const formatDuration = (milliseconds: number): string => {
   return `${minutes}m ${rest}s`
 }
 
-const TokenUsageCard = ({ usage, message }: TokenUsageCardProps): React.JSX.Element => {
+const TokenUsageCard = ({ usage, message }: TokenUsageCardProps): React.JSX.Element | null => {
   const { t } = useTranslation()
+
+  const speed = calculateTokensPerSecond(message, usage)
+  if (!usage && !speed) return null
 
   const elapsed =
     message.durationMs !== undefined
@@ -28,20 +32,32 @@ const TokenUsageCard = ({ usage, message }: TokenUsageCardProps): React.JSX.Elem
 
   return (
     <div className={styles.usage}>
-      <span>
-        <ArrowUp size={11} />
-        {t('chat.inputTokens', { count: usage.promptTokens })}
-      </span>
-      <span>
-        <ArrowDown size={11} />
-        {t('chat.outputTokens', { count: usage.completionTokens })}
-      </span>
+      {usage && (
+        <>
+          <span>
+            <ArrowUp size={11} />
+            {t('chat.inputTokens', { count: usage.promptTokens })}
+          </span>
+          <span>
+            <ArrowDown size={11} />
+            {t('chat.outputTokens', { count: usage.completionTokens })}
+          </span>
+        </>
+      )}
       <span>
         <Clock size={11} />
         {elapsed !== null
           ? formatDuration(elapsed)
           : new Date(message.createdAt).toLocaleTimeString()}
       </span>
+      {speed && (
+        <span>
+          <Zap size={11} />
+          {t(speed.estimated ? 'chat.estimatedTokensPerSecond' : 'chat.tokensPerSecond', {
+            rate: formatTokensPerSecond(speed.tokensPerSecond),
+          })}
+        </span>
+      )}
     </div>
   )
 }
